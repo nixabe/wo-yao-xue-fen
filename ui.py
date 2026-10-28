@@ -269,9 +269,12 @@ hr{border-color:var(--line)!important}
 .tbl td.wide{min-width:13rem}
 .tbl td.num{white-space:nowrap}
 .tbl td.id{font-weight:700;color:var(--accent);white-space:nowrap}
-.tbl .state{width:22px;text-align:center}
-.tbl .sdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--faint)}
-.tbl .sdot.ok{background:var(--low)}.tbl .sdot.bad{background:var(--high)}
+.tbl .state{text-align:center}
+.sdot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--faint)}
+.sdot.ok{background:var(--low)}.sdot.bad{background:var(--high)}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2) var(--s-5);margin:var(--s-3) 0 var(--s-2);font-size:var(--t-cap);color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:var(--s-2)}
+.legend b{font-weight:700;color:var(--text)}
 
 /* employee identity and result cards */
 .avatar{--h:250;width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:var(--t-sm);font-weight:700;

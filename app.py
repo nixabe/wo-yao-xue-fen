@@ -240,12 +240,15 @@ def page_problem():
     for kid, name, target, base, how, fixes in P.KPIS:
         is_live = kid in KPI_TARGET_TEXT
         ok = kpi_ok(kid, live.get(kid)) if is_live else None
-        state = Raw(f'<span class="sdot {"" if ok is None else "ok" if ok else "bad"}"></span>')
+        tip = "Not measured in this session" if ok is None else "Meets target" if ok else "Misses target"
+        state = Raw(f'<span class="sdot {"" if ok is None else "ok" if ok else "bad"}" title="{tip}"></span>')
         live_cell = Raw(chip(kpi_text(kid, live.get(kid)), kpi_tone(ok))) if is_live and live.get(kid) is not None \
             else ("-" if is_live else "not live")
         fixed = Raw(chips([chip(v, "info", mono=True) for v in fixes])) if fixes else "-"
         rows.append([state, kid, name, target, base, live_cell, how, fixed])
-    ui.show(ui.table(["", "ID", "KPI", "Target", "System 1 baseline (3 runs)", "Live (this session)", "How measured", "Fixed by"],
+    ui.show('<div class="legend"><b>Status</b><span><i class="sdot ok"></i>Meets target</span>'
+            '<span><i class="sdot bad"></i>Misses target</span><span><i class="sdot"></i>Not measured in this session</span></div>')
+    ui.show(ui.table(["Status", "ID", "KPI", "Target", "System 1 baseline (3 runs)", "Live (this session)", "How measured", "Fixed by"],
                      rows, ["state", "id", "wide", "num", "muted", "", "muted wide", ""]))
     st.caption("Live values update after you analyze departments. K4 to K7 need repeated runs and are recorded in the "
                "Verification Log. Targets other than 80% precision/recall are proposals for the team to confirm.")
