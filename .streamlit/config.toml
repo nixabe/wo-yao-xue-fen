@@ -1,0 +1,46 @@
+# Design tokens for Streamlit's own widgets (inputs, dataframes, charts, menus).
+# The glass surfaces and custom components read the same palette from ui.py;
+# keep the two in step. No "base" is set, so the app follows the OS light/dark
+# preference, and the user can override it in the app menu (⋮ → Settings).
+# The font files themselves are loaded by ui.py (FONT_URL); the names here make dataframes and charts use them too.
+
+[theme]
+font = "Inter, Noto Sans TC, Microsoft JhengHei, sans-serif"
+headingFont = "Plus Jakarta Sans, Inter, Noto Sans TC, Microsoft JhengHei, sans-serif"
+codeFont = "JetBrains Mono, monospace"
+headingFontSizes = ["2.75rem", "1.75rem", "1.375rem", "1.125rem", "1rem", "0.875rem"]
+headingFontWeights = [800, 700, 700, 700, 600, 600]
+baseRadius = "large"
+buttonRadius = "full"
+showWidgetBorder = true
+chartCategoricalColors = ["#6366f1", "#06b6d4", "#f43f5e", "#f59e0b", "#10b981", "#a855f7"]
+
+[theme.light]
+primaryColor = "#4f46e5"
+backgroundColor = "#eff1f8"
+secondaryBackgroundColor = "#f3f5fb"
+textColor = "#0d1326"
+linkColor = "#4338ca"
+borderColor = "#d5dbed"
+redColor = "#e11d48"
+orangeColor = "#d97706"
+yellowColor = "#ca8a04"
+blueColor = "#2563eb"
+greenColor = "#059669"
+violetColor = "#7c3aed"
+grayColor = "#64748b"
+
+[theme.dark]
+primaryColor = "#818cf8"
+backgroundColor = "#060913"
+secondaryBackgroundColor = "#0a0f1e"
+textColor = "#e9edf8"
+linkColor = "#a5b4fc"
+borderColor = "#252f4a"
+redColor = "#fb7185"
+orangeColor = "#fb923c"
+yellowColor = "#fbbf24"
+blueColor = "#60a5fa"
+greenColor = "#34d399"
+violetColor = "#a78bfa"
+grayColor = "#94a3b8"

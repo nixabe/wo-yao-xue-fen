@@ -10,6 +10,8 @@
 | --- | --- |
 | `generate_data.py` | 產生虛擬公司資料，存到 `data/company.db`（SQLite） |
 | `app.py` | Streamlit 網頁（主程式） |
+| `ui.py` | 介面風格：淺色／深色的設計變數（design tokens）、四層表面（玻璃／卡片／凹陷／重點）與小型 HTML 元件 |
+| `.streamlit/config.toml` | Streamlit 原生元件（輸入框、表格、圖表）的淺色／深色主題；要改色彩先改這裡和 `ui.py` 的 `TOKENS` |
 | `analysis.py` | 組 prompt、解析 AI 回覆、檢查證據、對照標準答案計分 |
 | `system2_plan.py` | 問題定義、KPI、System 2（MCP＋多 Agent）藍圖的資料；`python system2_plan.py` 檢查每個失敗案例都有對應解法 |
 | `docs/verification_log_v1.0.md` | Verification Log v1.0（中英對照） |
@@ -45,6 +47,12 @@ llama-server -m your-model.gguf -c 32768 --port 8080
 **費用提醒**：分析一個部門大約要送出 1 萬到 2.7 萬個 token，「Analyze all 5 departments」一次約 9 萬個 token。建議開發時使用便宜的模型（mini、flash、haiku 等級）。
 
 ## 介面
+
+介面會跟著系統的淺色／深色設定切換，也可以在右上角 ⋮ 選單的 Settings 手動切換。
+
+表面分層：玻璃只用在頂部列、側欄、品牌與 KPI 狀態列和彈出選單；內容是不透明卡片；操作區與證據是比卡片深一階的凹陷區；關鍵數字與結論用有色頂標的重點磚。
+
+字體：標題用 Plus Jakarta Sans，內文用 Inter，程式碼與紀錄編號用 JetBrains Mono，中文後備字型為 Noto Sans TC／微軟正黑體。字型由 Google Fonts 載入，離線時會自動改用系統字型。字級、行高、字距的設定集中在 `ui.py` 開頭的 `--t-*`、`--lh-*`、`--tr-*` 變數。
 
 頁面最上方是四個大分頁（對應期中報告四段），第 2、3 頁裡面各有兩個小分頁。標題下方一排標籤即時顯示 K1 Precision、K2 Recall、K3 錯誤引用、K8 延遲是否達標（綠＝達標、紅＝未達標、灰＝尚未分析）。切換大分頁時，AI 的分析結果會保留，但各頁的下拉選單會回到預設值。
 
