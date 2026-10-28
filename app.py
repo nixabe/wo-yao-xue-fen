@@ -10,7 +10,7 @@ import pandas as pd
 import streamlit as st
 
 import analysis as A
-from llm import PROVIDERS, call_llm, default_key
+from llm import LLAMACPP_BASE_URL, PROVIDERS, call_llm, default_key
 
 BASE = Path(__file__).resolve().parent
 LOG_PATH = BASE / "data" / "verification_log.csv"
@@ -67,7 +67,13 @@ with st.sidebar:
     st.header("LLM settings")
     provider = st.selectbox("Provider", list(PROVIDERS))
     model = st.text_input("Model", value=PROVIDERS[provider][0], key=f"model_{provider}")
-    api_key = st.text_input("API key", value=default_key(provider), type="password", key=f"key_{provider}")
+    base_url = ""
+    if provider == "llama.cpp":
+        base_url = st.text_input("Server URL", value=LLAMACPP_BASE_URL, key="base_url_llamacpp")
+        api_key = st.text_input("API key (optional)", value=default_key(provider), type="password",
+                                key=f"key_{provider}")
+    else:
+        api_key = st.text_input("API key", value=default_key(provider), type="password", key=f"key_{provider}")
     st.caption("System 1 = one prompt in, one answer out. No tools, no verification agents.")
     st.divider()
     st.subheader("Virtual company")
@@ -79,7 +85,7 @@ with st.sidebar:
 def ask(user_prompt: str):
     try:
         with st.spinner(f"Asking {provider} ({model})..."):
-            return call_llm(provider, model, api_key, A.SYSTEM_PROMPT, user_prompt)
+            return call_llm(provider, model, api_key, A.SYSTEM_PROMPT, user_prompt, base_url=base_url)
     except Exception as exc:  # show any API error in the page
         st.error(f"LLM call failed: {exc}")
         return None

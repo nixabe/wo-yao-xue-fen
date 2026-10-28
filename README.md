@@ -11,7 +11,7 @@
 | `generate_data.py` | 產生虛擬公司資料，存到 `data/company.db`（SQLite） |
 | `app.py` | Streamlit 網頁（主程式） |
 | `analysis.py` | 組 prompt、解析 AI 回覆、檢查證據、對照標準答案計分 |
-| `llm.py` | 串接 OpenAI、Claude、Gemini 三家的 API |
+| `llm.py` | 串接 OpenAI、Claude、Gemini 三家的 API，以及本機的 llama.cpp 伺服器 |
 | `data/company.db` | 已產生好的資料庫，可以直接用 |
 
 ## 安裝與執行
@@ -28,6 +28,14 @@ streamlit run app.py
 瀏覽器會自動開啟 `http://localhost:8501`。
 
 **API 金鑰**：在網頁左側欄選擇 OpenAI、Claude 或 Gemini，貼上金鑰即可。也可以先設定環境變數（`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`GEMINI_API_KEY`），網頁就會自動帶入。模型名稱可以在側欄修改。
+
+**llama.cpp（本機模型）**：先用 `llama-server` 啟動模型，再在側欄選 `llama.cpp`，填入伺服器網址（預設 `http://localhost:8080/v1`，也可用環境變數 `LLAMACPP_BASE_URL` 設定）。API 金鑰可留空，只有用 `--api-key` 啟動伺服器時才需要填（環境變數 `LLAMACPP_API_KEY`）。llama-server 只載入一個模型時，模型名稱填什麼都可以。
+
+```bash
+llama-server -m your-model.gguf -c 32768 --port 8080
+```
+
+一個部門的 prompt 最多約 2.7 萬個 token，所以 context（`-c`）至少要設 32768，否則請求會被截斷或直接失敗。
 
 **費用提醒**：分析一個部門大約要送出 1 萬到 2.7 萬個 token，「Analyze all 5 departments」一次約 9 萬個 token。建議開發時使用便宜的模型（mini、flash、haiku 等級）。
 
