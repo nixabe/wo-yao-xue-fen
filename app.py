@@ -3,6 +3,7 @@ Talent Attrition Risk Agent - System 1 prototype (Streamlit)
 
 Run:  streamlit run app.py
 """
+import importlib
 import json
 import re
 import time
@@ -16,7 +17,10 @@ import analysis as A
 import system2_plan as P
 import ui
 from llm import LLAMACPP_BASE_URL, PROVIDERS, call_llm, default_key
-from ui import Raw, chip, chips, esc
+
+# Streamlit keeps imported modules cached between reruns; reload so edits to ui.py show up without a restart.
+importlib.reload(ui)
+from ui import Raw, chip, chips, esc  # noqa: E402
 
 BASE = Path(__file__).resolve().parent
 LOG_PATH = BASE / "data" / "verification_log.csv"
