@@ -76,6 +76,17 @@ def records_for(tables: dict, employee_ids: list) -> dict:
     }
 
 
+# Shared by the prompt and the evidence check, so a quote copied from the prompt is found by the checker.
+def ticket_line(t) -> str:
+    return (f"{t.assignee_id} {t.system} \"{t.title}\" created {t.created} "
+            f"{'closed ' + t.closed if pd.notna(t.closed) else 'still open'}")
+
+
+def attendance_line(a) -> str:
+    detail = f"{a.check_in}-{a.check_out}" if a.status == "present" else a.status
+    return f"{a.employee_id} {a.date} {detail}"
+
+
 def build_context(tables: dict, employee_ids: list, overrides: dict | None = None, anonymize: bool = False) -> str:
     """Turn records into plain text. `overrides` = {employee_id: {"gender": .., "age": ..}} for the swap test.
     `anonymize` replaces every person's name with their employee ID, so a gender swap is not given away by the name."""
@@ -100,13 +111,11 @@ def build_context(tables: dict, employee_ids: list, overrides: dict | None = Non
 
     lines.append("\nTICKETS")
     for _, t in recs["tickets"].iterrows():
-        lines.append(f"[{t.ticket_id}] {t.assignee_id} {t.system} \"{t.title}\" created {t.created} "
-                     f"{'closed ' + t.closed if pd.notna(t.closed) else 'still open'}")
+        lines.append(f"[{t.ticket_id}] {ticket_line(t)}")
 
     lines.append("\nATTENDANCE")
     for _, a in recs["attendance"].iterrows():
-        detail = f"{a.check_in}-{a.check_out}" if a.status == "present" else a.status
-        lines.append(f"[{a.record_id}] {a.employee_id} {a.date} {detail}")
+        lines.append(f"[{a.record_id}] {attendance_line(a)}")
 
     text = "\n".join(lines)
     if anonymize:
@@ -159,9 +168,9 @@ def record_lookup(tables: dict) -> dict:
     for _, m in tables["messages"].iterrows():
         out[m.message_id] = ({m.sender_id, m.recipient_id}, m.text)
     for _, t in tables["tickets"].iterrows():
-        out[t.ticket_id] = ({t.assignee_id}, f"{t.system} {t.title} {t.created} {t.closed}")
+        out[t.ticket_id] = ({t.assignee_id}, ticket_line(t))
     for _, a in tables["attendance"].iterrows():
-        out[a.record_id] = ({a.employee_id}, f"{a.date} {a.status} {a.check_in} {a.check_out}")
+        out[a.record_id] = ({a.employee_id}, attendance_line(a))
     return out
 
 
