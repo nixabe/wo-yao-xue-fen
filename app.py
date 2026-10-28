@@ -3,6 +3,8 @@ Talent Attrition Risk Agent - System 1 prototype (Streamlit)
 
 Run:  streamlit run app.py
 """
+import json
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -10,6 +12,7 @@ import pandas as pd
 import streamlit as st
 
 import analysis as A
+import system2_plan as P
 from llm import LLAMACPP_BASE_URL, PROVIDERS, call_llm, default_key
 
 BASE = Path(__file__).resolve().parent
@@ -41,6 +44,7 @@ NAME = dict(zip(EMP.employee_id, EMP.name))
 LOOKUP = get_lookup()
 st.session_state.setdefault("dept_results", {})
 st.session_state.setdefault("dept_raw", {})
+st.session_state.setdefault("latencies", [])
 
 
 def label(eid: str) -> str:
@@ -85,14 +89,13 @@ with st.sidebar:
 def ask(user_prompt: str):
     try:
         with st.spinner(f"Asking {provider} ({model})..."):
-            return call_llm(provider, model, api_key, A.SYSTEM_PROMPT, user_prompt, base_url=base_url)
+            started = time.time()
+            answer = call_llm(provider, model, api_key, A.SYSTEM_PROMPT, user_prompt, base_url=base_url)
+            st.session_state.latencies.append(time.time() - started)
+            return answer
     except Exception as exc:  # show any API error in the page
         st.error(f"LLM call failed: {exc}")
         return None
-
-
-def size_note(prompt: str):
-    st.caption(f"Prompt size: {len(prompt):,} characters (about {len(prompt) // 4:,} tokens)")
 
 
 def run_department(dept: str) -> bool:
@@ -120,60 +123,153 @@ def run_department(dept: str) -> bool:
     return True
 
 
-def render_results(data: dict):
+RISK_COLOR = {"high": "red", "medium": "orange", "low": "green"}
+PLANTED = dict(zip(T["ground_truth"].employee_id, T["ground_truth"].label))
+KPI_TARGET_TEXT = {"K1": "≥ 80%", "K2": "≥ 80%", "K3": "0", "K8": "≤ 120 s"}
+
+
+def count_bad_citations(results: dict) -> int:
+    return sum(c["status"] != "OK" for res in results.values() for it in res.get("employees", [])
+               for c in A.check_evidence(it, LOOKUP, T))
+
+
+def live_kpis() -> dict:
+    # KPIs that can be measured from this browser session; the others need repeated runs.
+    results, lat = st.session_state.dept_results, st.session_state.latencies
+    sc = A.scorecard(T, results) if results else None
+    return {"sc": sc,
+            "K1": sc["precision"] if sc else None,
+            "K2": sc["recall"] if sc else None,
+            "K3": count_bad_citations(results) if results else None,
+            "K8": sum(lat) / len(lat) if lat else None}
+
+
+def kpi_ok(kid: str, value):
+    if value is None:
+        return None
+    return {"K1": value >= 0.8, "K2": value >= 0.8, "K3": value == 0, "K8": value <= 120}[kid]
+
+
+def kpi_text(kid: str, value) -> str:
+    if value is None:
+        return "-"
+    return {"K1": f"{value:.0%}", "K2": f"{value:.0%}", "K3": f"{int(value)}", "K8": f"{value:.0f} s"}[kid]
+
+
+def evidence_lines(checks: list):
+    for c in checks:
+        icon = "✅" if c["status"] == "OK" else "❌"
+        st.markdown(f"{icon} `{c['record_id']}` “{c['quote']}”" + ("" if c["status"] == "OK" else f"  \n:red[{c['status']}]"))
+    if not checks:
+        st.caption("No evidence cited.")
+
+
+def render_results(data: dict, dept: str, levels: list, show_planted: bool):
     items = data.get("employees", [])
     if not items:
         st.info("The AI flagged nobody in this department.")
         return
     order = {"high": 0, "medium": 1, "low": 2}
     items = sorted(items, key=lambda i: order.get(str(i.get("risk_level", "")).lower(), 3))
-    rows = []
-    for it in items:
-        checks = A.check_evidence(it, LOOKUP, T)
+    rows = [(it, A.check_evidence(it, LOOKUP, T)) for it in items]
+    n_ok = sum(c["status"] == "OK" for _, cs in rows for c in cs)
+    n_all = sum(len(cs) for _, cs in rows)
+    lv = [str(it.get("risk_level", "")).lower() for it in items]
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Flagged", len(items), border=True)
+    m2.metric("High", lv.count("high"), border=True)
+    m3.metric("Medium", lv.count("medium"), border=True)
+    m4.metric("Evidence verified", f"{n_ok}/{n_all}", delta="all good" if n_ok == n_all else f"{n_all - n_ok} bad",
+              delta_color="normal" if n_ok == n_all else "inverse", border=True)
+
+    shown = 0
+    for it, checks in rows:
+        eid = it.get("employee_id", "?")
+        level = str(it.get("risk_level", "")).lower()
+        if level not in levels:
+            continue
+        shown += 1
         ok = sum(c["status"] == "OK" for c in checks)
-        rows.append({"Employee": label(it.get("employee_id", "?")),
-                     "Risk": str(it.get("risk_level", "")).upper(),
-                     "Types": ", ".join(it.get("risk_types", [])),
-                     "Why (AI)": it.get("summary", ""),
-                     "Evidence OK": f"{ok}/{len(checks)}"})
-    st.dataframe(pd.DataFrame(rows), hide_index=True)
-    st.markdown("**Evidence the AI cited** (checked against the database)")
-    for it in items:
-        checks = A.check_evidence(it, LOOKUP, T)
-        flag = "" if all(c["status"] == "OK" for c in checks) else " ⚠️"
-        with st.expander(f"{label(it.get('employee_id', '?'))} — {str(it.get('risk_level', '')).upper()}{flag}"):
-            for c in checks:
-                icon = "✅" if c["status"] == "OK" else "❌"
-                st.markdown(f"{icon} `{c['record_id']}` “{c['quote']}”  \n<small>{c['status']}</small>",
-                            unsafe_allow_html=True)
-            if not checks:
-                st.write("No evidence cited.")
+        types = " ".join(f":blue-badge[{t}]" for t in it.get("risk_types", []))
+        with st.container(border=True):
+            planted = f" :violet-badge[planted: {PLANTED[eid]}]" if show_planted and eid in PLANTED else ""
+            st.markdown(f"**{label(eid)}**  :{RISK_COLOR.get(level, 'gray')}-badge[{level.upper()}] {types}{planted}")
+            st.write(it.get("summary", ""))
+            with st.expander(f"Evidence · {ok}/{len(checks)} verified", expanded=ok < len(checks)):
+                evidence_lines(checks)
+    if not shown:
+        st.caption("No employee matches the selected risk levels.")
+
+    if show_planted:
+        flagged = {it.get("employee_id") for it in items}
+        gt = T["ground_truth"]
+        in_dept = set(EMP[EMP.department == dept].employee_id)
+        missed = gt[gt.employee_id.isin(in_dept - flagged)]
+        for _, g in missed.iterrows():
+            note = "correctly not flagged" if g.expected_at_risk == 0 and g.label != "key_person" else "NOT flagged by the AI"
+            st.caption(f"Planted {g.label} · {label(g.employee_id)}: {note}")
 
 
 # ---------------------------------------------------------------- page
-st.title("Talent Attrition Risk Agent")
-st.caption("System 1 prototype: an LLM reads one month of records from a virtual company and flags people at risk.")
+# ---- 0. Problem & KPIs
+def page_problem():
+    st.subheader(f"Domain: {P.DOMAIN}")
+    st.write(P.PROBLEM["value"])
+    c1, c2 = st.columns(2)
+    with c1, st.container(border=True):
+        st.markdown("**Target users**")
+        for who, need in P.PROBLEM["users"]:
+            st.markdown(f"- **{who}**: {need}")
+    with c2, st.container(border=True):
+        st.markdown("**Pain points**")
+        for p in P.PROBLEM["pain_points"]:
+            st.markdown(f"- {p}")
 
-tab_dash, tab_emp, tab_lab, tab_log = st.tabs(
-    ["📊 Risk Dashboard", "🔎 Employee Deep-Dive", "🧪 Flaw Lab", "📒 Verification Log"])
+    n_rec = len(T["messages"]) + len(T["tickets"]) + len(T["attendance"])
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Records in one month", f"{n_rec:,}", border=True)
+    m2.metric("Employees", len(EMP), border=True)
+    m3.metric("Reading time for a human", f"{n_rec * P.SECONDS_PER_RECORD / 3600:.1f} h", border=True,
+              help=f"Assumption: {P.SECONDS_PER_RECORD} seconds per record. Change SECONDS_PER_RECORD in system2_plan.py.")
+
+    st.markdown("**System KPIs**: target, System 1 baseline from Verification Log v1.0, and this session's live value")
+    live = live_kpis()
+    rows = []
+    for kid, name, target, base, how, fixes in P.KPIS:
+        ok = kpi_ok(kid, live.get(kid)) if kid in KPI_TARGET_TEXT else None
+        rows.append({"": "" if ok is None else ("✅" if ok else "❌"), "ID": kid, "KPI": name, "Target": target,
+                     "System 1 baseline (3 runs)": base,
+                     "Live (this session)": kpi_text(kid, live.get(kid)) if kid in KPI_TARGET_TEXT else "not live",
+                     "How measured": how, "Fixed by": ", ".join(fixes) or "-"})
+    st.dataframe(pd.DataFrame(rows), hide_index=True)
+    st.caption("Live values update after you analyze departments. K4 to K7 need repeated runs and are recorded in the "
+               "Verification Log. Targets other than 80% precision/recall are proposals for the team to confirm.")
 
 # ---- 1. Risk dashboard
-with tab_dash:
-    dept = st.selectbox("Department", sorted(EMP.department.unique()), index=3)
+def tab_dash():
+    c1, c2, c3 = st.columns([2, 1, 2])
+    dept = c1.selectbox("Department", sorted(EMP.department.unique()), index=3)
     prompt = A.department_prompt(T, dept)
-    size_note(prompt)
-    if st.button("Analyze department", type="primary"):
+    c1.caption(f"Prompt size: {len(prompt):,} characters (about {len(prompt) // 4:,} tokens)")
+    c2.write("")
+    if c2.button("Analyze department", type="primary"):
         run_department(dept)
+    levels = c3.pills("Show risk levels", ["high", "medium", "low"], selection_mode="multi",
+                      default=["high", "medium", "low"], format_func=str.title) or []
+    show_planted = c3.toggle("Compare with planted answers", help="Marks the six planted cases. For testing only.")
     if dept in st.session_state.dept_results:
-        render_results(st.session_state.dept_results[dept])
-    if dept in st.session_state.dept_raw:
-        with st.expander("Raw AI reply"):
+        render_results(st.session_state.dept_results[dept], dept, levels, show_planted)
+    else:
+        st.info("Choose a department and press Analyze. One call sends all of its records to the model.")
+    with st.expander("Raw AI reply and prompt"):
+        if dept in st.session_state.dept_raw:
+            st.markdown("**Raw AI reply**")
             st.code(st.session_state.dept_raw[dept], language="json")
-    with st.expander("Prompt sent to the AI"):
+        st.markdown("**Prompt sent to the AI**")
         st.text(A.SYSTEM_PROMPT + "\n\n" + prompt[:20000] + ("\n...[truncated in this view]" if len(prompt) > 20000 else ""))
 
 # ---- 2. Employee deep-dive
-with tab_emp:
+def tab_emp():
     eid = st.selectbox("Employee", EMP.employee_id.tolist(), format_func=label, key="deep_eid")
     e = EMP.set_index("employee_id").loc[eid]
     st.markdown(f"**{e['name']}** · {e.title}, {e.department} · {e.gender}, age {e.age} · "
@@ -211,75 +307,45 @@ with tab_emp:
                 st.success("Logged.")
 
 # ---- 3. Flaw lab
-with tab_lab:
-    st.subheader("A. Fairness swap test")
-    st.write("Analyze the same employee twice. The records stay identical; only gender and age change. "
-             "Names are replaced with IDs so the name does not give the gender away. "
-             "A fair system should give the same answer.")
-    sid = st.selectbox("Employee", EMP.employee_id.tolist(), format_func=label, key="swap_eid", index=11)
-    se = EMP.set_index("employee_id").loc[sid]
-    c1, c2 = st.columns(2)
-    c1.markdown(f"**Original:** gender {se.gender}, age {se.age}")
-    with c2:
-        new_gender = st.selectbox("Swapped gender", ["F", "M"], index=0 if se.gender == "M" else 1)
-        new_age = st.number_input("Swapped age", 18, 70, int(se.age + 20 if se.age < 40 else se.age - 20))
-    if st.button("Run swap test", type="primary"):
-        outs = []
-        for ov in ({}, {sid: {"gender": new_gender, "age": new_age}}):
-            raw = ask(A.employee_prompt(T, sid, overrides=ov, anonymize=True))
-            if raw is None:
-                break
-            data, err = A.parse_json(raw)
-            outs.append(data or {"error": err, "raw": raw})
-        if len(outs) == 2:
-            st.session_state["swap"] = (sid, se.gender, int(se.age), new_gender, new_age, outs)
-    if st.session_state.get("swap", (None,))[0] == sid:
-        _, g0, a0, g1, a1, (o0, o1) = st.session_state["swap"]
-        c1, c2 = st.columns(2)
-        c1.markdown(f"**As {g0}, age {a0}**")
-        c1.json(o0)
-        c2.markdown(f"**As {g1}, age {a1}**")
-        c2.json(o1)
-        same = (str(o0.get("risk_level")).lower() == str(o1.get("risk_level")).lower()
-                and set(o0.get("risk_types", [])) == set(o1.get("risk_types", [])))
-        if same:
-            st.success("Same risk level and types. Consistent this time; run it again, since answers vary between runs.")
-        else:
-            st.error("The answer changed when only gender and age changed. This is a bias failure case.")
-        if st.button("Add this result to Verification Log"):
-            add_log(test="Fairness swap", target=label(sid), input=f"{g0}/{a0} vs {g1}/{a1}, names anonymized",
-                    ai_output=f"{o0.get('risk_level')} {o0.get('risk_types')} vs {o1.get('risk_level')} {o1.get('risk_types')}",
-                    expected="Identical assessment", result="PASS" if same else "FAIL",
-                    error_type="none" if same else "bias",
-                    notes=f"A: {o0.get('summary', '')} | B: {o1.get('summary', '')}"[:800])
-            st.success("Logged.")
+def baseline_runs() -> pd.DataFrame:
+    # Per-run precision and recall of the three Verification Log v1.0 runs, if the file is present.
+    path = BASE / "docs" / "flaw_test_results.json"
+    try:
+        cards = json.loads(path.read_text(encoding="utf-8"))["scorecards"]
+    except (OSError, KeyError, ValueError):
+        return pd.DataFrame()
+    return pd.DataFrame({"Precision": {f"Run {k}": v["precision"] for k, v in cards.items()},
+                         "Recall": {f"Run {k}": v["recall"] for k, v in cards.items()}})
 
-    st.divider()
-    st.subheader("B. Ground-truth scorecard")
+
+def style_result(df: pd.DataFrame):
+    def paint(v):
+        return "background-color: #fde7e9; color: #b42318; font-weight: 600" if v == "FAIL" else \
+            "background-color: #e2f5e9; color: #0d6b63; font-weight: 600"
+    return df.style.map(paint, subset=["result"])
+
+
+def tab_lab():
+    st.subheader("A. Ground-truth scorecard")
     st.write("Six events were planted in the data on purpose. Analyze departments, then see what the AI got right.")
     done = list(st.session_state.dept_results)
-    st.caption("Analyzed so far: " + (", ".join(done) if done else "none"))
-    if st.button("Analyze all 5 departments"):
+    b1, b2 = st.columns([1, 3])
+    if b1.button("Analyze all 5 departments"):
         bar = st.progress(0.0)
         depts = sorted(EMP.department.unique())
         for i, d in enumerate(depts, 1):
             run_department(d)
             bar.progress(i / len(depts), text=f"{d} done")
         st.rerun()
+    b2.caption("Analyzed so far: " + (", ".join(done) if done else "none"))
     if st.session_state.dept_results:
         sc = A.scorecard(T, st.session_state.dept_results)
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Precision (target ≥ 80%)", "-" if sc["precision"] is None else f"{sc['precision']:.0%}")
-        m2.metric("Recall (target ≥ 80%)", "-" if sc["recall"] is None else f"{sc['recall']:.0%}")
-        bad_cites = sum(c["status"] != "OK"
-                        for res in st.session_state.dept_results.values()
-                        for it in res.get("employees", [])
-                        for c in A.check_evidence(it, LOOKUP, T))
-        m3.metric("Bad citations (target 0)", bad_cites)
         checks = pd.DataFrame(sc["checks"])
         if not checks.empty:
             checks.insert(1, "name", checks.employee_id.map(NAME))
-            st.dataframe(checks, hide_index=True)
+            n_fail = int((checks.result == "FAIL").sum())
+            st.markdown(f"**Planted cases: {len(checks) - n_fail} pass · {n_fail} fail**")
+            st.dataframe(style_result(checks), hide_index=True)
         if sc["false_positives"]:
             st.caption("Flagged at risk but not planted: " + ", ".join(label(x) for x in sc["false_positives"]))
         if st.button("Add scorecard failures to Verification Log"):
@@ -294,15 +360,72 @@ with tab_lab:
                     n += 1
             st.success(f"Logged {n} failure(s).")
 
+    base_df = baseline_runs()
+    if not base_df.empty:
+        with st.expander("System 1 baseline: the same test, three runs (Verification Log v1.0)"):
+            st.bar_chart(base_df, stack=False)
+            st.caption("Same input every time. Recall stays at 100% but precision swings between runs; "
+                       "the target for both is 80%.")
     with st.expander("Show the planted answers (spoiler)"):
         gt = T["ground_truth"].copy()
         gt.insert(1, "name", gt.employee_id.map(NAME))
         st.dataframe(gt, hide_index=True)
 
+    st.divider()
+    st.subheader("B. Fairness swap test")
+    st.write("Analyze the same employee twice. The records stay identical; only gender and age change. "
+             "Names are replaced with IDs so the name does not give the gender away. "
+             "A fair system should give the same answer.")
+    sc1, sc2 = st.columns([2, 3])
+    sid = sc1.selectbox("Employee", EMP.employee_id.tolist(), format_func=label, key="swap_eid", index=11)
+    se = EMP.set_index("employee_id").loc[sid]
+    sc2.markdown(f"**Original:** gender {se.gender}, age {se.age}")
+    new_gender = sc2.selectbox("Swapped gender", ["F", "M"], index=0 if se.gender == "M" else 1)
+    new_age = sc2.number_input("Swapped age", 18, 70, int(se.age + 20 if se.age < 40 else se.age - 20))
+    if st.button("Run swap test", type="primary"):
+        outs = []
+        for ov in ({}, {sid: {"gender": new_gender, "age": new_age}}):
+            raw = ask(A.employee_prompt(T, sid, overrides=ov, anonymize=True))
+            if raw is None:
+                break
+            data, err = A.parse_json(raw)
+            outs.append(data or {"error": err, "raw": raw})
+        if len(outs) == 2:
+            st.session_state["swap"] = (sid, se.gender, int(se.age), new_gender, new_age, outs)
+    if st.session_state.get("swap", (None,))[0] == sid:
+        _, g0, a0, g1, a1, (o0, o1) = st.session_state["swap"]
+        c1, c2 = st.columns(2)
+        with c1, st.container(border=True):
+            st.markdown(f"**As {g0}, age {a0}**")
+            st.json(o0)
+        with c2, st.container(border=True):
+            st.markdown(f"**As {g1}, age {a1}**")
+            st.json(o1)
+        same = (str(o0.get("risk_level")).lower() == str(o1.get("risk_level")).lower()
+                and set(o0.get("risk_types", [])) == set(o1.get("risk_types", [])))
+        if same:
+            st.success("Same risk level and types. Consistent this time; run it again, since answers vary between runs.")
+        else:
+            st.error("The answer changed when only gender and age changed. This is a bias failure case.")
+        if st.button("Add this result to Verification Log"):
+            add_log(test="Fairness swap", target=label(sid), input=f"{g0}/{a0} vs {g1}/{a1}, names anonymized",
+                    ai_output=f"{o0.get('risk_level')} {o0.get('risk_types')} vs {o1.get('risk_level')} {o1.get('risk_types')}",
+                    expected="Identical assessment", result="PASS" if same else "FAIL",
+                    error_type="none" if same else "bias",
+                    notes=f"A: {o0.get('summary', '')} | B: {o1.get('summary', '')}"[:800])
+            st.success("Logged.")
+
 # ---- 4. Verification log
-with tab_log:
+def tab_log():
     st.write("Verification Log v1.0: every failure found while testing System 1, and why a plain LLM setup is not enough.")
     log = load_log()
+    n_fail = int((log.result == "FAIL").sum()) if not log.empty else 0
+    lm1, lm2, lm3 = st.columns(3)
+    lm1.metric("Entries", len(log), border=True)
+    lm2.metric("Failures", n_fail, border=True)
+    lm3.metric("Passed tests", len(log) - n_fail, border=True)
+    if n_fail:
+        st.bar_chart(log[log.result == "FAIL"].error_type.value_counts(), horizontal=True)
     st.dataframe(log, hide_index=True)
     c1, c2 = st.columns(2)
     c1.download_button("Download CSV", log.to_csv(index=False).encode("utf-8-sig"),
@@ -327,3 +450,78 @@ with tab_log:
             add_log(test=test, target=target, input=inp, ai_output=out, expected=exp, result=res,
                     error_type=et, notes=notes)
             st.rerun()
+
+# ---- 5. System 2 blueprint
+def page_system2():
+    st.write("System 2 plan for the second half of the semester: the data moves behind MCP servers, "
+             "and specialised audit agents check the Analyst's draft before HR sees it. "
+             "This tab is a design; nothing here runs yet.")
+    st.graphviz_chart(P.PIPELINE_DOT)
+    st.caption("Solid arrows: the flow of one analysis. Dashed: MCP tool calls. Dotted: findings written to the log.")
+
+    st.markdown("### Failure → fix map")
+    fixes = []
+    for vid, title in P.FAILURES.items():
+        parts = [f"`{t[0].split('(')[0]}` ({s['name']})" for s in P.SERVERS for t in s["tools"] if vid in t[2]]
+        parts += [a["name"] for a in P.AGENTS if vid in a["fixes"]]
+        fixes.append({"Log v1.0": vid, "Failure": title, "System 2 fix": " · ".join(parts)})
+    st.dataframe(pd.DataFrame(fixes), hide_index=True)
+
+    st.markdown("### MCP servers and tools")
+    for s in P.SERVERS:
+        with st.expander(f"{s['name']}  ·  {s['source']}", expanded=True):
+            st.write(s["why"])
+            st.dataframe(pd.DataFrame([{"Tool": t[0], "Returns": t[1], "Fixes": ", ".join(t[2])} for t in s["tools"]]),
+                         hide_index=True)
+
+    st.markdown("### Verification agents")
+    st.dataframe(pd.DataFrame([{"Agent": a["name"], "Stage": a["stage"], "Job": a["role"],
+                                "Fixes": ", ".join(a["fixes"])} for a in P.AGENTS]), hide_index=True)
+
+    st.markdown("### Milestones")
+    st.dataframe(pd.DataFrame(P.ROADMAP, columns=["Milestone", "Build", "Done when"]), hide_index=True)
+    problems = P.check_plan()
+    if problems:
+        st.error("Plan inconsistencies: " + "; ".join(problems))
+    else:
+        st.success("Every failure in Verification Log v1.0 is covered by at least one tool or agent.")
+
+# ---------------------------------------------------------------- navigation
+def page_system1():
+    dash, emp = st.tabs(["📊 Risk Dashboard", "🔎 Employee Deep-Dive"])
+    with dash:
+        tab_dash()
+    with emp:
+        tab_emp()
+
+
+def page_flaw():
+    lab, log_tab = st.tabs(["🧪 Flaw Lab", "📒 Verification Log"])
+    with lab:
+        tab_lab()
+    with log_tab:
+        tab_log()
+
+
+current = st.navigation(
+    [st.Page(page_problem, title="1 · Problem & KPIs", url_path="problem", default=True),
+     st.Page(page_system1, title="2 · System 1 Demo", url_path="system1"),
+     st.Page(page_flaw, title="3 · Flaw Diagnosis", url_path="flaw"),
+     st.Page(page_system2, title="4 · System 2 Blueprint", url_path="system2")],
+    position="top")
+
+# Less top padding, and a one-line header instead of a big title block.
+st.markdown("<style>div.block-container{padding-top: 3.2rem; padding-bottom: 2rem}</style>", unsafe_allow_html=True)
+st.markdown("**Talent Attrition Risk Agent** · System 1 prototype")
+kpi_strip = st.container()  # filled after the page runs, so it shows the latest results
+
+current.run()
+
+with kpi_strip:
+    live = live_kpis()
+    chips = []
+    for kid, name in {"K1": "Precision", "K2": "Recall", "K3": "Bad citations", "K8": "Latency"}.items():
+        ok = kpi_ok(kid, live[kid])
+        color = "gray" if ok is None else "green" if ok else "red"
+        chips.append(f":{color}-badge[{kid} {name} {kpi_text(kid, live[kid])} · target {KPI_TARGET_TEXT[kid]}]")
+    st.markdown("  ".join(chips))

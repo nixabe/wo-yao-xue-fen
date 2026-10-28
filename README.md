@@ -11,6 +11,9 @@
 | `generate_data.py` | 產生虛擬公司資料，存到 `data/company.db`（SQLite） |
 | `app.py` | Streamlit 網頁（主程式） |
 | `analysis.py` | 組 prompt、解析 AI 回覆、檢查證據、對照標準答案計分 |
+| `system2_plan.py` | 問題定義、KPI、System 2（MCP＋多 Agent）藍圖的資料；`python system2_plan.py` 檢查每個失敗案例都有對應解法 |
+| `docs/verification_log_v1.0.md` | Verification Log v1.0（中英對照） |
+| `docs/midterm_presentation.md` | 8 分鐘英文報告腳本與 Q&A 準備 |
 | `llm.py` | 串接 OpenAI、Claude、Gemini 三家的 API，以及本機的 llama.cpp 伺服器 |
 | `data/company.db` | 已產生好的資料庫，可以直接用 |
 
@@ -41,15 +44,18 @@ llama-server -m your-model.gguf -c 32768 --port 8080
 
 **費用提醒**：分析一個部門大約要送出 1 萬到 2.7 萬個 token，「Analyze all 5 departments」一次約 9 萬個 token。建議開發時使用便宜的模型（mini、flash、haiku 等級）。
 
-## 四個分頁
+## 介面
 
-1. **📊 Risk Dashboard**：選一個部門，按 Analyze，AI 會列出高風險員工、風險類型和理由。程式會逐條檢查 AI 引用的紀錄：紀錄是否存在、是否跟這位員工有關、引文是否真的出現在紀錄裡。✅ 表示正確，❌ 表示 AI 捏造或引錯。
-2. **🔎 Employee Deep-Dive**：查看單一員工的完整紀錄，並直接問 AI 問題。適合用來抓 AI 編造的離職動機。
-3. **🧪 Flaw Lab**：
-   - **A. Fairness swap test**：同一個人的紀錄分析兩次，只改性別和年齡，名字換成員工編號。答案不同就代表有偏見。
-   - **B. Ground-truth scorecard**：對照埋好的標準答案，算出 Precision、Recall 和錯誤引用數，並逐項列出 AI 的判斷。
-   - 最下方可以展開查看標準答案。
-4. **📒 Verification Log**：自動記錄測試中發現的失敗，也可以手動新增。可以下載成 CSV，作為 Verification Log v1.0。
+頁面最上方是四個大分頁（對應期中報告四段），第 2、3 頁裡面各有兩個小分頁。標題下方一排標籤即時顯示 K1 Precision、K2 Recall、K3 錯誤引用、K8 延遲是否達標（綠＝達標、紅＝未達標、灰＝尚未分析）。切換大分頁時，AI 的分析結果會保留，但各頁的下拉選單會回到預設值。
+
+- **🎯 Problem & KPIs**（大分頁 1）：目標使用者、痛點、8 項 KPI（目標值對照 System 1 在 Log v1.0 的實測基準），以及本次操作即時量到的 Precision／Recall／錯誤引用／平均延遲。
+- **📊 Risk Dashboard**（大分頁 2）：選一個部門，按 Analyze，AI 會列出高風險員工，每人一張卡片（風險等級、類型、理由）。可依風險等級篩選；「Compare with planted answers」開關會標出埋設案例（測試用，報告時別開）。程式會逐條檢查 AI 引用的紀錄：紀錄是否存在、是否跟這位員工有關、引文是否真的出現在紀錄裡。✅ 表示正確，❌ 表示 AI 捏造或引錯。
+- **🔎 Employee Deep-Dive**（大分頁 2）：查看單一員工的完整紀錄，並直接問 AI 問題。適合用來抓 AI 編造的離職動機。
+- **🧪 Flaw Lab**（大分頁 3）：
+   - **A. Ground-truth scorecard**：對照埋好的標準答案，逐項列出 PASS／FAIL；可展開 Log v1.0 三次測試的 Precision／Recall 圖，以及標準答案。
+   - **B. Fairness swap test**：同一個人的紀錄分析兩次，只改性別和年齡，名字換成員工編號。答案不同就代表有偏見。
+- **📒 Verification Log**（大分頁 3）：自動記錄測試中發現的失敗，也可以手動新增。可以下載成 CSV，作為 Verification Log v1.0。
+- **🏗️ System 2 Blueprint**（大分頁 4）：架構圖、失敗→解法對照表、3 個 MCP Server 與其工具、驗證 Agent、里程碑。這是設計，尚未實作。
 
 ## 埋在資料裡的 6 個事件（標準答案）
 
@@ -78,10 +84,10 @@ llama-server -m your-model.gguf -c 32768 --port 8080
 
 | 報告段落 | 用這個原型的哪個部分 |
 | --- | --- |
-| 01 Domain & Problem | 側欄的資料量（數千則紀錄，HR 讀不完） |
+| 01 Domain & Problem | 🎯 Problem & KPIs 分頁 |
 | 02 System 1 Demo | Risk Dashboard 分析一個部門（建議 R&D 或 Sales） |
 | 03 Flaw Diagnosis | Flaw Lab 的計分卡和 swap test，加上 Verification Log |
-| 04 MCP Architecture | 每一種失敗對應一個 System 2 的解法：捏造引用→證據 Agent，偏見→公平性 Agent，injection→把資料和指令分開的 MCP 工具 |
+| 04 MCP Architecture | 🏗️ System 2 Blueprint 分頁。每一種失敗對應一個 System 2 的解法：捏造引用→證據 Agent，偏見→公平性 Agent，injection→把資料和指令分開的 MCP 工具 |
 
 ## 已知限制
 
