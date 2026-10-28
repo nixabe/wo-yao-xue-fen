@@ -26,10 +26,19 @@ def call_llm(provider: str, model: str, api_key: str, system: str, user: str, ma
         from openai import OpenAI
         # The OpenAI client refuses an empty key, so send a placeholder when the server has none.
         client = OpenAI(api_key=api_key or "no-key", base_url=base_url or LLAMACPP_BASE_URL)
+        # No token limit: reasoning models (Qwen3, DeepSeek-R1, gpt-oss...) can spend thousands of tokens
+        # thinking before the answer. The server stops at its own context size (-c) instead.
         resp = client.chat.completions.create(
-            model=model or "local", max_tokens=max_tokens,
+            model=model or "local",
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
-        return resp.choices[0].message.content or ""
+        choice = resp.choices[0]
+        if not choice.message.content:
+            # An empty answer is a server/model setup problem, not a model flaw, so don't let it reach the parser.
+            thought = getattr(choice.message, "reasoning_content", None) or ""
+            hint = (" The model only produced reasoning; raise the server context (-c) or turn thinking off."
+                    if thought else "")
+            raise RuntimeError(f"llama.cpp returned an empty answer (finish_reason={choice.finish_reason}).{hint}")
+        return choice.message.content
 
     if not api_key:
         raise ValueError(f"No API key for {provider}. Enter it in the sidebar or set {PROVIDERS[provider][1]}.")

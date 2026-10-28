@@ -37,6 +37,8 @@ llama-server -m your-model.gguf -c 32768 --port 8080
 
 一個部門的 prompt 最多約 2.7 萬個 token，所以 context（`-c`）至少要設 32768，否則請求會被截斷或直接失敗。
 
+如果用的是會「思考」的模型（Qwen3、DeepSeek-R1、gpt-oss 等），思考過程也會佔用 context。若出現「llama.cpp returned an empty answer」，代表模型只想完、還沒寫出答案：把 `-c` 再調大（例如 49152），或用 `--reasoning-budget 0` 啟動伺服器關掉思考。
+
 **費用提醒**：分析一個部門大約要送出 1 萬到 2.7 萬個 token，「Analyze all 5 departments」一次約 9 萬個 token。建議開發時使用便宜的模型（mini、flash、haiku 等級）。
 
 ## 四個分頁
