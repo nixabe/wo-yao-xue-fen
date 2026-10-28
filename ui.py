@@ -18,56 +18,64 @@ import streamlit as st
 
 # ---------------------------------------------------------------- design tokens
 TOKENS = {
+    # Palette taken from the project slides: warm off-white page, ink green-black text, teal for structure and passes,
+    # burnt orange for highlights and warnings, red for failures, peach and teal tints for call-out boxes.
     "light": {
-        "bg": "#eff1f8",
-        "blob-1": "rgba(99,102,241,.20)", "blob-2": "rgba(34,211,238,.16)", "blob-3": "rgba(244,114,182,.12)",
-        "text": "#0d1326", "muted": "#566079", "faint": "#8a93ab",
+        "bg": "#f3f5f2",
+        "blob-1": "transparent", "blob-2": "transparent", "blob-3": "transparent",
+        "text": "#16201c", "muted": "#55605b", "faint": "#8d9692",
         # glass (chrome only)
-        "glass": "rgba(255,255,255,.62)", "glass-strong": "rgba(255,255,255,.82)",
-        "glass-border": "rgba(255,255,255,.85)", "hi": "rgba(255,255,255,.95)", "sheen": "rgba(255,255,255,.5)",
-        "shadow": "0 10px 34px rgba(38,48,110,.12), 0 1px 2px rgba(38,48,110,.07)",
+        "glass": "rgba(255,255,255,.72)", "glass-strong": "rgba(255,255,255,.88)",
+        "glass-border": "rgba(255,255,255,.9)", "hi": "rgba(255,255,255,.95)", "sheen": "rgba(255,255,255,.4)",
+        "shadow": "0 8px 28px rgba(22,32,28,.10), 0 1px 2px rgba(22,32,28,.06)",
         # content tiers
-        "surface": "#ffffff", "sunk": "#f3f5fb", "line": "rgba(15,23,60,.09)", "line-strong": "rgba(15,23,60,.16)",
-        "shadow-card": "0 1px 2px rgba(20,28,70,.06), 0 6px 16px rgba(20,28,70,.04)",
-        "field": "#f3f5fb", "field-border": "rgba(15,23,60,.14)", "hover": "rgba(79,70,229,.06)",
-        "accent": "#4f46e5", "accent-soft": "rgba(79,70,229,.10)", "accent-ring": "rgba(79,70,229,.30)",
-        "high": "#e11d48", "medium": "#d97706", "low": "#059669",
-        "info": "#4f46e5", "violet": "#7c3aed", "cyan": "#0891b2", "neutral": "#64748b",
+        "surface": "#ffffff", "sunk": "#e9eee9", "line": "#dee4df", "line-strong": "#c5cec8",
+        "shadow-card": "0 1px 2px rgba(22,32,28,.05), 0 4px 12px rgba(22,32,28,.04)",
+        "field": "#ffffff", "field-border": "#c5cec8", "hover": "rgba(13,107,99,.06)",
+        "accent": "#0d6b63", "accent-soft": "rgba(13,107,99,.10)", "accent-ring": "rgba(13,107,99,.32)",
+        "accent-tint": "#d5eae6",
+        "hl": "#b9600c", "hl-soft": "#f5e5d0", "hl-ring": "#e5c39f",
+        "high": "#b62a20", "medium": "#b9600c", "low": "#0d6b63",
+        "info": "#0d6b63", "violet": "#6f5a86", "cyan": "#2d6f8a", "neutral": "#6b7771",
+        "btn-a": "#0d6b63", "btn-b": "#0a5750", "btn-shadow": "rgba(13,107,99,.30)",
         "scheme": "light",
     },
     "dark": {
-        "bg": "#060913",
-        "blob-1": "rgba(99,102,241,.26)", "blob-2": "rgba(20,184,166,.12)", "blob-3": "rgba(217,70,239,.12)",
-        "text": "#e9edf8", "muted": "#9aa5c0", "faint": "#6b7691",
-        "glass": "rgba(255,255,255,.06)", "glass-strong": "rgba(14,19,38,.72)",
-        "glass-border": "rgba(255,255,255,.13)", "hi": "rgba(255,255,255,.16)", "sheen": "rgba(255,255,255,.07)",
-        "shadow": "0 14px 44px rgba(0,0,0,.50), 0 1px 2px rgba(0,0,0,.4)",
-        "surface": "#0f1629", "sunk": "#0a0f1e", "line": "rgba(255,255,255,.08)", "line-strong": "rgba(255,255,255,.15)",
-        "shadow-card": "0 1px 2px rgba(0,0,0,.4), 0 8px 20px rgba(0,0,0,.28)",
-        "field": "#0a0f1e", "field-border": "rgba(255,255,255,.14)", "hover": "rgba(165,180,252,.08)",
-        "accent": "#818cf8", "accent-soft": "rgba(129,140,248,.14)", "accent-ring": "rgba(129,140,248,.38)",
-        "high": "#fb7185", "medium": "#fbbf24", "low": "#34d399",
-        "info": "#a5b4fc", "violet": "#c4b5fd", "cyan": "#22d3ee", "neutral": "#94a3b8",
+        "bg": "#0c1311",
+        "blob-1": "transparent", "blob-2": "transparent", "blob-3": "transparent",
+        "text": "#e8efeb", "muted": "#a3b1ab", "faint": "#6f7d77",
+        "glass": "rgba(255,255,255,.05)", "glass-strong": "rgba(14,22,19,.82)",
+        "glass-border": "rgba(255,255,255,.10)", "hi": "rgba(255,255,255,.10)", "sheen": "rgba(255,255,255,.04)",
+        "shadow": "0 12px 36px rgba(0,0,0,.50), 0 1px 2px rgba(0,0,0,.4)",
+        "surface": "#141d1a", "sunk": "#0f1714", "line": "#25322d", "line-strong": "#3a4a43",
+        "shadow-card": "0 1px 2px rgba(0,0,0,.4), 0 6px 16px rgba(0,0,0,.25)",
+        "field": "#0f1714", "field-border": "#3a4a43", "hover": "rgba(63,181,168,.08)",
+        "accent": "#3fb5a8", "accent-soft": "rgba(63,181,168,.14)", "accent-ring": "rgba(63,181,168,.40)",
+        "accent-tint": "#14423d",
+        "hl": "#e08a3c", "hl-soft": "#3a2a17", "hl-ring": "#6b4a24",
+        "high": "#ef7a6f", "medium": "#e08a3c", "low": "#3fb5a8",
+        "info": "#3fb5a8", "violet": "#b3a1cc", "cyan": "#6fb4cc", "neutral": "#92a19a",
+        "btn-a": "#1a8f83", "btn-b": "#0d6b63", "btn-shadow": "rgba(63,181,168,.28)",
         "scheme": "dark",
     },
 }
 
 # Colours for things drawn outside CSS: the pipeline graph and the styled scorecard table.
 GRAPH = {
-    "light": {"edge": "#64748b", "text": "#0d1326", "line": "#94a3b8",
-              "fills": {"#e8f0fe": "#dfe6ff", "#fde7e9": "#ffd9df", "#fff4d6": "#ffeab8",
-                        "#e2f5e9": "#cdf0dc", "#eeeeee": "#e4e8f2"}},
-    "dark": {"edge": "#8b97b8", "text": "#e9edf8", "line": "#46527a",
-             "fills": {"#e8f0fe": "#2a3470", "#fde7e9": "#5c2234", "#fff4d6": "#5a4513",
-                       "#e2f5e9": "#14503a", "#eeeeee": "#262f4a"}},
+    "light": {"edge": "#55605b", "text": "#16201c", "line": "#9aa6a0",
+              "fills": {"#e8f0fe": "#ffffff", "#fde7e9": "#f6dcd8", "#fff4d6": "#f5e5d0",
+                        "#e2f5e9": "#d5eae6", "#eeeeee": "#e4e8e5"}},
+    "dark": {"edge": "#8d9a94", "text": "#e8efeb", "line": "#3d4d46",
+             "fills": {"#e8f0fe": "#1b2823", "#fde7e9": "#47201c", "#fff4d6": "#4a3318",
+                       "#e2f5e9": "#17433d", "#eeeeee": "#202c27"}},
 }
 RESULT_CELL = {
-    "light": {"FAIL": "background-color: rgba(225,29,72,.14); color: #be123c; font-weight: 600",
-              "PASS": "background-color: rgba(5,150,105,.14); color: #047857; font-weight: 600"},
-    "dark": {"FAIL": "background-color: rgba(251,113,133,.18); color: #fda4af; font-weight: 600",
-             "PASS": "background-color: rgba(52,211,153,.16); color: #6ee7b7; font-weight: 600"},
+    "light": {"FAIL": "background-color: rgba(182,42,32,.12); color: #b62a20; font-weight: 600",
+              "PASS": "background-color: rgba(13,107,99,.12); color: #0d6b63; font-weight: 600"},
+    "dark": {"FAIL": "background-color: rgba(239,122,111,.18); color: #f4a39b; font-weight: 600",
+             "PASS": "background-color: rgba(63,181,168,.16); color: #7fd3c9; font-weight: 600"},
 }
-CHART_COLORS = ["#6366f1", "#06b6d4", "#f43f5e", "#f59e0b", "#10b981", "#a855f7"]
+CHART_COLORS = ["#0d6b63", "#b9600c", "#b62a20", "#8d9692", "#4aa89c", "#d9a066"]
 
 
 def mode() -> str:
@@ -98,15 +106,14 @@ STATIC_CSS = """
   --r-sm:10px;--r-md:14px;--r-lg:18px;--r-xl:28px;--r-pill:999px;
   --s-1:.25rem;--s-2:.5rem;--s-3:.75rem;--s-4:1rem;--s-5:1.5rem;--s-6:2.25rem;--s-7:3rem;
   /* type scale: 12 / 13 / 14 / 15 / 16 / 18 / 24 / 28 px, fluid 32-44 px for page titles */
-  --t-xs:.75rem;--t-cap:.8125rem;--t-sm:.875rem;--t-ui:.9375rem;--t-base:1rem;--t-lg:1.125rem;--t-xl:1.5rem;--t-stat:1.875rem;
+  --t-xs:.75rem;--t-cap:.8125rem;--t-sm:.875rem;--t-ui:.9375rem;--t-base:1rem;--t-lg:1.125rem;--t-xl:1.5rem;--t-stat:2.75rem;
   --t-lead:clamp(1.05rem,.98rem + .3vw,1.2rem);--t-2xl:clamp(2rem,1.5rem + 1.8vw,2.75rem);
   --lh-tight:1.1;--lh-snug:1.3;--lh-ui:1.5;--lh-body:1.65;
   --tr-display:-.035em;--tr-title:-.02em;--tr-ui:-.006em;--tr-label:.06em;
   --blur:24px;
-  --btn-a:#5b5bf0;--btn-b:#8b5cf6;
 }
 
-/* ---------- canvas: a calm page with a faint colour wash behind the glass chrome ---------- */
+/* ---------- canvas: a flat warm page, like the slides ---------- */
 .stApp{background:var(--bg);color:var(--text);isolation:isolate;font-family:var(--font-text);font-size:var(--t-base);
   line-height:var(--lh-body);font-weight:400;letter-spacing:var(--tr-ui);font-kerning:normal;font-optical-sizing:auto;
   font-synthesis-weight:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
@@ -176,7 +183,7 @@ hr{border-color:var(--line)!important}
 .shell-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s-4);align-items:stretch;margin-bottom:var(--s-7)}
 .brand{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-3) var(--s-5) var(--s-3) var(--s-3)}
 .brand .logo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;
-  background:linear-gradient(140deg,var(--btn-a),var(--btn-b));box-shadow:0 4px 12px rgba(91,91,240,.35)}
+  background:linear-gradient(140deg,var(--btn-a),var(--btn-b));box-shadow:0 4px 12px var(--btn-shadow)}
 .brand b{display:block;font-size:var(--t-base);font-weight:700;letter-spacing:var(--tr-ui);line-height:1.2;white-space:nowrap}
 .brand span{font-size:var(--t-xs);color:var(--muted)}
 .trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:var(--s-1)}
@@ -193,11 +200,11 @@ hr{border-color:var(--line)!important}
 
 /* ---------- page header: the takeaway is set apart by a rule, the sections below by a hairline ---------- */
 .ph{margin:0 0 var(--s-6)}
-.ph .eyebrow{display:inline-flex;align-items:center;font-size:var(--t-xs);font-weight:700;letter-spacing:var(--tr-label);
-  text-transform:uppercase;color:var(--accent)}
+.ph .eyebrow{--ff:var(--font-mono);display:inline-flex;align-items:center;font-size:var(--t-xs);font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--hl)}
 .ph h1{margin:var(--s-2) 0 var(--s-4);font-size:var(--t-2xl);line-height:var(--lh-tight);font-weight:800;text-wrap:balance;
   letter-spacing:var(--tr-display);color:var(--text)}
-.stApp .ph p.lead{margin:0;max-width:none;padding-left:var(--s-4);border-left:3px solid var(--accent);font-size:var(--t-lead);
+.stApp .ph p.lead{margin:0;max-width:none;padding-left:var(--s-4);border-left:3px solid var(--hl);font-size:var(--t-lead);
   line-height:var(--lh-body);font-weight:400;color:var(--text);text-wrap:pretty}
 .sec{display:flex;align-items:center;gap:var(--s-3);margin:var(--s-7) 0 var(--s-3)}
 .sec::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -213,22 +220,21 @@ hr{border-color:var(--line)!important}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--s-3);margin:var(--s-4) 0}
 @container main (min-width:721px){.stats:has(.stat.key){grid-template-columns:1fr 1fr 1.7fr}}
 @container main (max-width:720px){.stats:has(.stat.key){grid-template-columns:1fr 1fr}.stat.key{grid-column:1/-1}}
-.stat{--c:var(--faint);display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-5);border-radius:var(--r-lg);
+.stat{--c:var(--faint);display:flex;flex-direction:column;gap:var(--s-1);padding:1.3rem var(--s-5);border-radius:var(--r-lg);
   background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-card)}
 .stat .sl{display:flex;align-items:center;gap:var(--s-2);font-size:var(--t-xs);font-weight:700;letter-spacing:var(--tr-label);
   text-transform:uppercase;color:var(--muted)}
 .stat .sl::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
-.stat b{display:block;margin:0;font-size:var(--t-stat);line-height:var(--lh-tight);font-weight:700;letter-spacing:var(--tr-display);color:var(--text)}
+.stat b{display:block;margin:auto 0 0;align-self:flex-end;text-align:right;font-size:var(--t-stat);line-height:1;font-weight:700;letter-spacing:var(--tr-display);color:var(--text)}
 .stat b small{margin-left:.25em;font-size:.45em;font-weight:600;letter-spacing:0;color:var(--muted)}
-.stat .ss{display:block;margin-top:auto;padding-top:var(--s-3);border-top:1px solid var(--line);font-size:var(--t-cap);line-height:var(--lh-ui);color:var(--muted)}
+.stat .ss{display:block;margin-top:var(--s-3);padding-top:var(--s-3);border-top:1px solid var(--line);font-size:var(--t-cap);line-height:var(--lh-ui);color:var(--muted)}
 .stat.high{--c:var(--high)}.stat.high b{color:var(--high)}
 .stat.medium{--c:var(--medium)}.stat.medium b{color:var(--medium)}
 .stat.low{--c:var(--low)}.stat.low b{color:var(--low)}
-.stat.key{--c:var(--accent);justify-content:space-between;border-color:var(--accent-ring);
-  background:radial-gradient(120% 140% at 100% 0%,var(--accent-soft),transparent 60%),var(--surface)}
-.stat.key .sl{color:var(--accent)}
-.stat.key b{font-size:calc(var(--t-stat)*1.6);color:var(--accent)}
-.stat.key .ss{border-top-color:var(--accent-ring)}
+.stat.key{--c:var(--hl);border-color:var(--hl-ring);background:var(--hl-soft)}
+.stat.key .sl{color:var(--hl)}
+.stat.key b{font-size:calc(var(--t-stat)*1.45);color:var(--hl)}
+.stat.key .ss{border-top-color:var(--hl-ring)}
 
 /* ---------- content blocks ---------- */
 .card-title{display:flex;align-items:center;gap:var(--s-3);margin:0 0 var(--s-4);font-size:var(--t-xl);line-height:var(--lh-snug);
@@ -240,7 +246,7 @@ hr{border-color:var(--line)!important}
 .plist .n{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:var(--t-xs);font-weight:700;
   color:var(--accent);background:var(--accent-soft)}
 .plist .n.dot{width:12px;background:none;border-radius:0;font-size:1.25rem;line-height:var(--lh-body);height:auto;place-items:start center}
-.plist.pain .n{color:var(--medium);background:color-mix(in srgb,var(--medium) 14%,transparent)}
+.plist.pain .n{color:var(--hl);background:var(--hl-soft)}
 .pad{padding:var(--s-5)}
 .cols-2{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-4);margin-bottom:var(--s-4)}
 @container main (max-width:720px){.cols-2{grid-template-columns:1fr}}
@@ -278,7 +284,7 @@ hr{border-color:var(--line)!important}
 
 /* employee identity and result cards */
 .avatar{--h:250;width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:var(--t-sm);font-weight:700;
-  color:#fff;letter-spacing:.01em;background:linear-gradient(140deg,hsl(var(--h) 62% 55%),hsl(calc(var(--h) + 40) 60% 45%))}
+  color:#fff;letter-spacing:.01em;background:hsl(var(--h) 34% 34%)}
 .avatar.lg{width:58px;height:58px;border-radius:18px;font-size:var(--t-lg)}
 .who{display:flex;align-items:center;gap:var(--s-3);flex-wrap:wrap}
 .who .nm{display:flex;flex-direction:column;min-width:0;margin-right:auto}
@@ -289,8 +295,7 @@ hr{border-color:var(--line)!important}
 .profile .nm b{display:block;font-size:var(--t-xl);font-weight:700;letter-spacing:var(--tr-title);line-height:1.15}
 .profile .nm span{color:var(--muted);font-size:var(--t-sm)}
 .profile .chips{margin-left:auto}
-[class*="st-key-card-risk-high"]{box-shadow:var(--shadow-card),inset 4px 0 0 var(--high);
-  background:linear-gradient(90deg,color-mix(in srgb,var(--high) 7%,transparent),transparent 45%),var(--surface)}
+[class*="st-key-card-risk-high"]{box-shadow:var(--shadow-card),inset 4px 0 0 var(--high)}
 [class*="st-key-card-risk-medium"]{box-shadow:var(--shadow-card),inset 4px 0 0 var(--medium)}
 [class*="st-key-card-risk-low"]{box-shadow:var(--shadow-card),inset 4px 0 0 var(--line-strong)}
 
@@ -316,7 +321,7 @@ hr{border-color:var(--line)!important}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s-4)}
 @container main (max-width:900px){.steps{grid-template-columns:1fr 1fr}}@container main (max-width:600px){.steps{grid-template-columns:1fr}}
 .step{padding:var(--s-5);display:flex;flex-direction:column;gap:var(--s-2)}
-.step .mid{font-size:var(--t-xs);font-weight:800;letter-spacing:var(--tr-label);color:var(--accent)}
+.step .mid{--ff:var(--font-mono);font-size:var(--t-xs);font-weight:700;letter-spacing:.1em;color:var(--hl)}
 .step b{font-size:var(--t-base);line-height:var(--lh-snug);font-weight:700}
 .step span{color:var(--muted);font-size:var(--t-sm);line-height:var(--lh-ui)}
 .step .done{margin-top:auto;padding-top:var(--s-3);border-top:1px dashed var(--line-strong)}
@@ -343,11 +348,11 @@ button[data-testid^="stBaseButton"]{border-radius:var(--r-pill);font-size:var(--
 button[data-testid="stBaseButton-secondary"],button[data-testid="stBaseButton-secondaryFormSubmit"],[data-testid="stDownloadButton"] button{
   background:var(--surface);border:1px solid var(--line-strong);color:var(--text)}
 button[data-testid="stBaseButton-secondary"]:hover,[data-testid="stDownloadButton"] button:hover{background:var(--hover);border-color:var(--accent-ring);color:var(--text)}
-/* primary actions are the only gradient on the page */
+/* primary actions are the only filled teal on the page */
 button[data-testid="stBaseButton-primary"],button[data-testid="stBaseButton-primaryFormSubmit"]{color:#fff;border:0;
-  background:linear-gradient(135deg,var(--btn-a),var(--btn-b));box-shadow:0 2px 10px rgba(91,91,240,.35)}
+  background:linear-gradient(135deg,var(--btn-a),var(--btn-b));box-shadow:0 2px 10px var(--btn-shadow)}
 button[data-testid="stBaseButton-primary"]:hover,button[data-testid="stBaseButton-primaryFormSubmit"]:hover{transform:translateY(-1px);
-  box-shadow:0 6px 16px rgba(91,91,240,.42);color:#fff}
+  box-shadow:0 6px 16px var(--btn-shadow);color:#fff}
 button[data-testid="stBaseButton-primary"]:active{transform:translateY(0)}
 button[data-testid^="stBaseButton"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* tabs: a segmented control, the selected segment lifts onto the card surface */
@@ -358,7 +363,7 @@ button[data-testid^="stBaseButton"]:focus-visible{outline:2px solid var(--accent
 [data-testid="stTab"]{border-radius:var(--r-pill)!important;padding:.45rem 1.1rem!important;height:auto;color:var(--muted);font-size:var(--t-sm);font-weight:600;
   border-bottom:0!important;transition:background .18s,color .18s}
 [data-testid="stTab"]:hover{color:var(--text)}
-[data-testid="stTab"][aria-selected="true"]{color:var(--text);background:var(--surface);box-shadow:0 1px 3px rgba(20,28,70,.18),0 0 0 1px var(--line)}
+[data-testid="stTab"][aria-selected="true"]{color:var(--text);background:var(--surface);box-shadow:0 1px 3px rgba(22,32,28,.16),0 0 0 1px var(--line)}
 [data-testid="stTab"] *{color:inherit!important}
 [data-testid="stTabs"] [role="tabpanel"]{padding-top:var(--s-5)}
 [data-baseweb="progress-bar"]>div>div{background:var(--accent)!important}
@@ -420,7 +425,7 @@ def initials(name: str) -> str:
 
 
 def avatar(name: str, eid: str, large: bool = False) -> str:
-    hue = (sum(ord(c) for c in str(eid)) * 37) % 360
+    hue = (168, 28, 200, 8, 100, 40)[sum(ord(c) for c in str(eid)) % 6]  # teal, orange, blue, red, green, ochre: the slide palette
     return f'<div class="avatar{" lg" if large else ""}" style="--h:{hue}">{esc(initials(name))}</div>'
 
 
