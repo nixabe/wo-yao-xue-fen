@@ -223,7 +223,10 @@ def main():
         r = role_of.get(e["employee_id"])
         count = 31 if r == "quiet" else rng.randint(14, 20)
         for _ in range(count):
-            add_ticket(e, rng.choice(SYSTEMS + ["billing-service"]), rng.choice(sup_titles))
+            s = rng.choice(SYSTEMS + ["billing-service"])
+            if s == "billing-service":  # only the key person gets billing tickets; swap without touching the rng stream
+                s = SYSTEMS[len(tickets) % len(SYSTEMS)]
+            add_ticket(e, s, rng.choice(sup_titles))
     for e in by_dept["Product"][1:]:
         for _ in range(rng.randint(2, 3)):
             f = rng.choice(FEATURES)
