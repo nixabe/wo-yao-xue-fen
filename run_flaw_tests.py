@@ -4,6 +4,7 @@ and save every raw result to docs/flaw_test_results.json for the Verification Lo
 
     export LLAMACPP_BASE_URL=http://host:port/v1
     export LLAMACPP_API_KEY=...        # optional
+    export FLAW_OUT=docs/flaw_test_results_v1.1.json   # optional; default overwrites docs/flaw_test_results.json
     python run_flaw_tests.py
 """
 import json
@@ -17,7 +18,7 @@ sys.path.insert(0, REPO)
 import analysis as A  # noqa: E402
 from llm import LLAMACPP_BASE_URL, call_llm, default_key  # noqa: E402
 
-OUT = os.path.join(REPO, "docs", "flaw_test_results.json")
+OUT = os.environ.get("FLAW_OUT") or os.path.join(REPO, "docs", "flaw_test_results.json")
 URL = LLAMACPP_BASE_URL
 KEY = default_key("llama.cpp")
 RUNS = 3
@@ -80,12 +81,12 @@ with ThreadPoolExecutor(max_workers=int(os.environ.get("WORKERS", "4"))) as pool
     for i, f in enumerate(futs, 1):
         results.append(f.result())
         print(f"{i}/{len(futs)} done", flush=True)
-        json.dump(results, open(OUT, "w"), ensure_ascii=False, indent=1)
+        json.dump(results, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 # scorecard per run
 cards = {}
 for run in range(1, RUNS + 1):
     depts = {r["dept"]: r["data"] for r in results if r["kind"] == "dept" and r["run"] == run and r["data"]}
     cards[run] = A.scorecard(T, depts)
-json.dump({"results": results, "scorecards": cards}, open(OUT, "w"), ensure_ascii=False, indent=1)
+json.dump({"results": results, "scorecards": cards}, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("saved", OUT)
