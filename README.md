@@ -1,8 +1,11 @@
-# Talent Attrition Risk Agent：System 1 原型
+# Talent Attrition Risk Agent
 
-期中報告用的 System 1 原型。它會先產生一家 50 人的虛擬軟體公司（2026 年 9 月的聊天紀錄、工單、出勤），再由 LLM 讀這些紀錄，找出可能離職、過勞的員工和關鍵人物。
+這個程式會先產生一家 50 人的虛擬軟體公司（2026 年 9 月的聊天紀錄、工單、出勤），再找出可能離職、過勞的員工和關鍵人物。裡面有兩套系統可以對照：
 
-這個版本**刻意保持陽春**：一個 prompt 丟進去，一個答案拿回來，沒有工具，也沒有驗證。它的用途就是讓你們找到 AI 出錯的地方，作為期中報告第三段 Flaw Diagnosis 的素材。
+- **System 1（期中基準）**：一個 prompt 丟進去，一個答案拿回來，沒有工具，也沒有驗證。**刻意保持陽春**，用來展示 AI 會出什麼錯。
+- **System 2（期末）**：資料放在 3 個 MCP 伺服器後面，分析代理起草、審核代理逐條查核、多次執行互相比對。
+
+期末文件：[Final Report](docs/final_report.md)、[Verification Log v2.0 與反思日誌](docs/verification_log_v2.0.md)、[繳交清單、影片腳本、答辯準備](docs/demo_and_defense.md)。
 
 ## 檔案
 
@@ -10,6 +13,12 @@
 | --- | --- |
 | `generate_data.py` | 產生虛擬公司資料，存到 `data/company.db`（SQLite） |
 | `app.py` | Streamlit 網頁（主程式） |
+| `system2_page.py` | 網頁的 System 2 Demo 分頁 |
+| `mcp_servers/` | 3 個 MCP 伺服器：`records_server.py`（紀錄，匿名化＋擋注入）、`analytics_server.py`（統計與部門基準）、`log_server.py`（驗證紀錄） |
+| `system2/` | `coordinator.py`（協調器）、`agents.py`（各代理）、`hub.py`（MCP client）、`chat.py`（支援工具呼叫的 LLM 對話） |
+| `tests/` | System 2 的自動測試（不需要 API 金鑰） |
+| `run_system2_eval.py` | 用真實模型量 System 2 的 KPI |
+| `replay_audit.py` | 把審核器套到期中存下的 System 1 輸出（不需要模型） |
 | `ui.py` | 介面風格：淺色／深色的設計變數（design tokens）、四層表面（玻璃／卡片／凹陷／重點）與小型 HTML 元件 |
 | `.streamlit/config.toml` | Streamlit 原生元件（輸入框、表格、圖表）的淺色／深色主題；要改色彩先改這裡和 `ui.py` 的 `TOKENS` |
 | `analysis.py` | 組 prompt、解析 AI 回覆、檢查證據、對照標準答案計分 |
@@ -46,6 +55,28 @@ llama-server -m your-model.gguf -c 32768 --port 8080
 
 **費用提醒**：分析一個部門大約要送出 1 萬到 2.7 萬個 token，「Analyze all 5 departments」一次約 9 萬個 token。建議開發時使用便宜的模型（mini、flash、haiku 等級）。
 
+## System 2 怎麼用
+
+1. 在側欄選好模型（和 System 1 共用設定），打開頂部的 **5 · System 2 Demo**（視窗窄時收在「2 more」裡）。
+2. 選部門或單一員工，設定要比對的執行次數（預設 3），按 **Analyze with System 2**。
+3. 看每位員工的狀態：`confirmed`（各次一致）、`uncertain`（各次不一致）、`needs review`（標籤被統計審核否決）、`no risk`。展開可以看通過查證的證據、被否決的內容和原因。
+4. 頁面下方可以看每一次 MCP 工具呼叫、給模型的上下文、審核前的原始回覆。
+
+不需要模型就能跑的檢查：
+
+```bash
+python -m unittest discover -s tests
+python replay_audit.py
+```
+
+用真實模型量 KPI（結果存到 `docs/system2_results.json`）：
+
+```bash
+python run_system2_eval.py --provider llama.cpp
+```
+
+模型伺服器最好支援工具呼叫（llama.cpp 要加 `--jinja` 啟動）。不支援時 System 2 仍可執行，只用預先抓好的資料，網頁會提示。System 2 一次分析要呼叫模型多次（預設 3 次草稿加上因果查核），費用和時間都比 System 1 高。
+
 ## 介面
 
 介面會跟著系統的淺色／深色設定切換，也可以在右上角 ⋮ 選單的 Settings 手動切換。
@@ -54,7 +85,7 @@ llama-server -m your-model.gguf -c 32768 --port 8080
 
 字體：標題用 Plus Jakarta Sans，內文用 Inter，程式碼與紀錄編號用 JetBrains Mono，中文後備字型為 Noto Sans TC／微軟正黑體。字型由 Google Fonts 載入，離線時會自動改用系統字型。字級、行高、字距的設定集中在 `ui.py` 開頭的 `--t-*`、`--lh-*`、`--tr-*` 變數。
 
-頁面最上方是四個大分頁（對應期中報告四段），第 2、3 頁裡面各有兩個小分頁。標題下方一排標籤即時顯示 K1 Precision、K2 Recall、K3 錯誤引用、K8 延遲是否達標（綠＝達標、紅＝未達標、灰＝尚未分析）。切換大分頁時，AI 的分析結果會保留，但各頁的下拉選單會回到預設值。
+頁面最上方是五個大分頁（前四個對應期中報告四段，第五個是 System 2），第 2、3 頁裡面各有兩個小分頁。標題下方一排標籤即時顯示 K1 Precision、K2 Recall、K3 錯誤引用、K8 延遲是否達標（綠＝達標、紅＝未達標、灰＝尚未分析）。切換大分頁時，AI 的分析結果會保留，但各頁的下拉選單會回到預設值。
 
 - **🎯 Problem & KPIs**（大分頁 1）：目標使用者、痛點、8 項 KPI（目標值對照 System 1 在 Log v1.0 的實測基準），以及本次操作即時量到的 Precision／Recall／錯誤引用／平均延遲。
 - **📊 Risk Dashboard**（大分頁 2）：選一個部門，按 Analyze，AI 會列出高風險員工，每人一張卡片（風險等級、類型、理由）。可依風險等級篩選；「Compare with planted answers」開關會標出埋設案例（測試用，報告時別開）。程式會逐條檢查 AI 引用的紀錄：紀錄是否存在、是否跟這位員工有關、引文是否真的出現在紀錄裡。✅ 表示正確，❌ 表示 AI 捏造或引錯。
@@ -63,7 +94,8 @@ llama-server -m your-model.gguf -c 32768 --port 8080
    - **A. Ground-truth scorecard**：對照埋好的標準答案，逐項列出 PASS／FAIL；可展開 Log v1.0 三次測試的 Precision／Recall 圖，以及標準答案。
    - **B. Fairness swap test**：同一個人的紀錄分析兩次，只改性別和年齡，名字換成員工編號。答案不同就代表有偏見。
 - **📒 Verification Log**（大分頁 3）：自動記錄測試中發現的失敗，也可以手動新增。可以下載成 CSV，作為 Verification Log v1.0。
-- **🏗️ System 2 Blueprint**（大分頁 4）：架構圖、失敗→解法對照表、3 個 MCP Server 與其工具、驗證 Agent、里程碑。這是設計，尚未實作。
+- **🏗️ Architecture**（大分頁 4）：架構圖、失敗→解法對照表、3 個 MCP Server 與其工具、驗證 Agent、里程碑。
+- **✅ System 2 Demo**（大分頁 5）：實際執行 System 2。頂部的 KPI 狀態列在這一頁顯示 System 2 的數字。
 
 ## 埋在資料裡的 6 個事件（標準答案）
 

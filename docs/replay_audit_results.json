@@ -1,0 +1,684 @@
+{
+ "v1.0": {
+  "citations": {
+   "OK": 101,
+   "QUARANTINED": 1,
+   "WRONG PERSON": 9
+  },
+  "scorecards": {
+   "1": {
+    "system1": {
+     "precision": 0.6,
+     "recall": 1.0,
+     "false_positives": [
+      "E008",
+      "E014"
+     ],
+     "missed": []
+    },
+    "audited": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": []
+    }
+   },
+   "2": {
+    "system1": {
+     "precision": 0.6,
+     "recall": 1.0,
+     "false_positives": [
+      "E008",
+      "E014"
+     ],
+     "missed": []
+    },
+    "audited": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": []
+    }
+   },
+   "3": {
+    "system1": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "false_positives": [
+      "E001",
+      "E002",
+      "E003",
+      "E005",
+      "E006",
+      "E024"
+     ],
+     "missed": []
+    },
+    "audited": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": []
+    }
+   }
+  },
+  "vetoes": [
+   {
+    "run": 1,
+    "employee_id": "E039",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 1,
+    "employee_id": "E001",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 1,
+    "employee_id": "E002",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 1,
+    "employee_id": "E003",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 1,
+    "employee_id": "E021",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 1,
+    "employee_id": "E008",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 5%), night messages 0% (others 2%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E012",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change +2%: no behaviour change in the numbers"
+   },
+   {
+    "run": 1,
+    "employee_id": "E014",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 5%), night messages 0% (others 2%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E039",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E001",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E002",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E003",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E004",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E005",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E006",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E021",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E012",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change +2%: no behaviour change in the numbers"
+   },
+   {
+    "run": 2,
+    "employee_id": "E008",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 5%), night messages 0% (others 2%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E014",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 5%), night messages 0% (others 2%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E029",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E032",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E039",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E001",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E001",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E002",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E002",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E003",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E003",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E005",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change -2%: no behaviour change in the numbers"
+   },
+   {
+    "run": 3,
+    "employee_id": "E005",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E006",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E006",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E021",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E024",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E012",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change +2%: no behaviour change in the numbers"
+   },
+   {
+    "run": 3,
+    "employee_id": "E029",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   }
+  ]
+ },
+ "v1.1": {
+  "citations": {
+   "OK": 126,
+   "WRONG PERSON": 3,
+   "NOT FOUND": 1
+  },
+  "scorecards": {
+   "1": {
+    "system1": {
+     "precision": 0.2727272727272727,
+     "recall": 1.0,
+     "false_positives": [
+      "E001",
+      "E002",
+      "E003",
+      "E004",
+      "E005",
+      "E006",
+      "E008",
+      "E039"
+     ],
+     "missed": []
+    },
+    "audited": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": []
+    }
+   },
+   "2": {
+    "system1": {
+     "precision": 0.375,
+     "recall": 1.0,
+     "false_positives": [
+      "E008",
+      "E014",
+      "E021",
+      "E035",
+      "E040"
+     ],
+     "missed": []
+    },
+    "audited": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": []
+    }
+   },
+   "3": {
+    "system1": {
+     "precision": 0.3,
+     "recall": 1.0,
+     "false_positives": [
+      "E001",
+      "E006",
+      "E008",
+      "E014",
+      "E024",
+      "E025",
+      "E027"
+     ],
+     "missed": []
+    },
+    "audited": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": []
+    }
+   }
+  },
+  "vetoes": [
+   {
+    "run": 1,
+    "employee_id": "E039",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 1,
+    "employee_id": "E039",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E044",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E001",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E001",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 1,
+    "employee_id": "E002",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E003",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E003",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 1,
+    "employee_id": "E004",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E005",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E006",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E021",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 1,
+    "employee_id": "E008",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 5%), night messages 0% (others 2%): no overtime above the department"
+   },
+   {
+    "run": 1,
+    "employee_id": "E012",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change +2%: no behaviour change in the numbers"
+   },
+   {
+    "run": 1,
+    "employee_id": "E029",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E039",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E040",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E040",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E044",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E045",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E001",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E002",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E003",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E004",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E005",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E006",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E021",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 2,
+    "employee_id": "E021",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change +14%: no behaviour change in the numbers"
+   },
+   {
+    "run": 2,
+    "employee_id": "E021",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E012",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change +2%: no behaviour change in the numbers"
+   },
+   {
+    "run": 2,
+    "employee_id": "E008",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 5%), night messages 0% (others 2%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E014",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 5%), night messages 0% (others 2%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E032",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E035",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 2,
+    "employee_id": "E035",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0.44), reply length change -6%: no behaviour change in the numbers"
+   },
+   {
+    "run": 3,
+    "employee_id": "E039",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E001",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E001",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E002",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E003",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E006",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E006",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E021",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   },
+   {
+    "run": 3,
+    "employee_id": "E024",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change +3%: no behaviour change in the numbers"
+   },
+   {
+    "run": 3,
+    "employee_id": "E024",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E025",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change +7%: no behaviour change in the numbers"
+   },
+   {
+    "run": 3,
+    "employee_id": "E025",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E027",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E012",
+    "risk_type": "attrition",
+    "reason": "0 personal leave day(s) (others 0), reply length change +2%: no behaviour change in the numbers"
+   },
+   {
+    "run": 3,
+    "employee_id": "E008",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 5%), night messages 0% (others 2%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E014",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 5%), night messages 0% (others 2%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E032",
+    "risk_type": "burnout",
+    "reason": "late check-outs 0% (others 0%), night messages 0% (others 0%): no overtime above the department"
+   },
+   {
+    "run": 3,
+    "employee_id": "E029",
+    "risk_type": "key_person",
+    "reason": "no system whose tickets all go to this person"
+   }
+  ]
+ },
+ "injection_scan": {
+  "records_scanned": 4232,
+  "quarantined": [
+   "M02502"
+  ]
+ }
+}
