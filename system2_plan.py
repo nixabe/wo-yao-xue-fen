@@ -56,7 +56,9 @@ SERVERS = [
         "tools": [
             ("get_record(record_id)", "{id, type, sender_id, recipient_id, timestamp, text}", ["V-01", "V-03", "V-06"]),
             ("list_records(employee_id, type, date_from, date_to)", "list of typed records", ["V-06"]),
-            ("get_employee(employee_id, anonymize=True)", "profile without name / gender / age", ["V-04"]),
+            ("get_employee(employee_id)", "profile without name / gender / age (always anonymized)", ["V-04"]),
+            ("list_employees(department)", "anonymized profiles", []),
+            ("scan_security_events(employee_ids)", "records quarantined by the Injection Guard", ["V-06"]),
         ],
     },
     {
@@ -66,7 +68,7 @@ SERVERS = [
                "Counts and dates come from SQL, not from the model's memory.",
         "tools": [
             ("employee_stats(employee_id)", "ticket load, late-night ratio, leave days, reply-length trend", ["V-04"]),
-            ("department_baseline(department)", "mean and spread of the same metrics", ["V-04"]),
+            ("department_baseline(department, exclude_employee_id)", "mean and spread of the same metrics", ["V-04"]),
             ("count_events(employee_id, kind, date_from, date_to)", "exact counts and dates (e.g. leave days)", ["V-03"]),
         ],
     },
@@ -76,7 +78,7 @@ SERVERS = [
         "why": "Every auditor rejection is stored, so the Verification Log v2.0 is produced by the system, "
                "not typed by hand, and regressions are visible.",
         "tools": [
-            ("append_finding(test, target, ai_output, expected, error_type)", "finding id", []),
+            ("append_finding(test, target, ai_output, expected, error_type, result, notes)", "finding id", []),
             ("query_findings(error_type, since)", "list of findings", []),
         ],
     },
@@ -93,8 +95,8 @@ AGENTS = [
      "unit-tested against the saved v1.0 outputs (docs/flaw_test_results.json), because V-05 showed a wrong verifier "
      "is worse than none.",
      "fixes": ["V-01", "V-03", "V-05"], "stage": "audit"},
-    {"name": "Grounding Auditor", "role": "Every causal claim ('because', 'driven by') must cite a record that "
-     "states the cause. Otherwise rewrites it to 'reason unknown; observed signals are X, Y, Z'.",
+    {"name": "Grounding Auditor", "role": "Rejects numbers that appear in no cited record or tool result. A second "
+     "model call judges whether a record states each cause; if not, the answer is 'reason unknown'.",
      "fixes": ["V-02"], "stage": "audit"},
     {"name": "Statistics Auditor", "role": "Checks each 'unusual' claim against employee_stats vs. department_baseline, "
      "and weighs counter-evidence (e.g. 'pipeline fixed') instead of listing it as support.",

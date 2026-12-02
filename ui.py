@@ -460,13 +460,13 @@ def stats(items) -> None:
     show('<div class="stats">' + "".join(out) + "</div>")
 
 
-def brand_bar(kpis: list) -> None:
+def brand_bar(kpis: list, system: str = "System 1 prototype") -> None:
     """kpis: [(id, name, value_text, target_text, state)] where state is 'ok' | 'bad' | None."""
     items = "".join(
         f'<div class="kpi {s or ""}"><span class="dot"></span><div><div class="lbl">{esc(k)} · {esc(n)}</div>'
         f'<div class="val">{esc(v)}</div><div class="tgt">target {esc(t)}</div></div></div>' for k, n, v, t, s in kpis)
     show(f'<div class="shell-top"><div class="brand glass"><div class="logo">{ICONS["logo"]}</div>'
-         f'<div><b>Talent Attrition Risk Agent</b><span>System 1 prototype</span></div></div>'
+         f'<div><b>Talent Attrition Risk Agent</b><span>{esc(system)}</span></div></div>'
          f'<div class="trust glass">{items}</div></div>')
 
 

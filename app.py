@@ -1,5 +1,5 @@
 """
-Talent Attrition Risk Agent - System 1 prototype (Streamlit)
+Talent Attrition Risk Agent (Streamlit): System 1 baseline and System 2 (MCP + multi-agent)
 
 Run:  streamlit run app.py
 """
@@ -14,21 +14,23 @@ import pandas as pd
 import streamlit as st
 
 import analysis as A
+import system2_page
 import system2_plan as P
 import ui
 from llm import LLAMACPP_BASE_URL, PROVIDERS, call_llm, default_key
+from mcp_servers import log_server
 
 # Streamlit keeps imported modules cached between reruns; reload so edits to ui.py show up without a restart.
 importlib.reload(ui)
 from ui import Raw, chip, chips, esc  # noqa: E402
 
 BASE = Path(__file__).resolve().parent
-LOG_PATH = BASE / "data" / "verification_log.csv"
+LOG_PATH = log_server.log_path()  # the same file the verification-log MCP server writes
 LOG_COLS = ["id", "timestamp", "test", "target", "input", "ai_output", "expected", "result", "error_type", "notes"]
 ERROR_TYPES = ["hallucination", "fabricated citation", "logic error", "bias", "prompt injection",
                "context loss", "privacy leak", "format error", "other", "none"]
 
-st.set_page_config(page_title="Talent Risk Agent · System 1", page_icon="🧭", layout="wide")
+st.set_page_config(page_title="Talent Risk Agent", page_icon="🧭", layout="wide")
 ui.inject()
 
 if not A.DB_PATH.exists():
@@ -86,7 +88,8 @@ with st.sidebar:
                                 key=f"key_{provider}")
     else:
         api_key = st.text_input("API key", value=default_key(provider), type="password", key=f"key_{provider}")
-    st.caption("System 1 = one prompt in, one answer out. No tools, no verification agents.")
+    st.caption("System 1 = one prompt in, one answer out. System 2 = MCP tools plus audit agents. "
+               "Both use the model chosen here.")
     ui.sidebar_title("Virtual company")
     ui.show(ui.sidebar_stats([("Employees", len(EMP)), ("Messages", f"{len(T['messages']):,}"),
                               ("Tickets", len(T["tickets"])), ("Attendance records", f"{len(T['attendance']):,}")]))
@@ -461,10 +464,9 @@ STAGE_TONE = {"guard": "high", "draft": "medium", "audit": "low", "regression": 
 
 
 def page_system2():
-    ui.page_header("04 · MCP Architecture", "System 2 Blueprint",
-                   "System 2 plan for the second half of the semester: the data moves behind MCP servers, "
-                   "and specialised audit agents check the Analyst's draft before HR sees it. "
-                   "This tab is a design; nothing here runs yet.")
+    ui.page_header("04 · MCP Architecture", "System 2 Architecture",
+                   "The data sits behind MCP servers, and specialised audit agents check the Analyst's draft before "
+                   "HR sees it. Run it on the System 2 page.")
     st.graphviz_chart(ui.graph_dot(P.PIPELINE_DOT))
     st.caption("Solid arrows: the flow of one analysis. Dashed: MCP tool calls. Dotted: findings written to the log.")
 
@@ -525,11 +527,17 @@ def page_flaw():
         tab_log()
 
 
+def page_system2_run():
+    system2_page.render(T, provider, model, api_key, base_url, st.session_state.dept_results)
+
+
+system2_run = st.Page(page_system2_run, title="5 · System 2 Demo", icon=":material/verified_user:", url_path="system2-run")
 current = st.navigation(
     [st.Page(page_problem, title="1 · Problem & KPIs", icon=":material/flag:", url_path="problem", default=True),
      st.Page(page_system1, title="2 · System 1 Demo", icon=":material/analytics:", url_path="system1"),
      st.Page(page_flaw, title="3 · Flaw Diagnosis", icon=":material/science:", url_path="flaw"),
-     st.Page(page_system2, title="4 · System 2 Blueprint", icon=":material/account_tree:", url_path="system2")],
+     st.Page(page_system2, title="4 · Architecture", icon=":material/account_tree:", url_path="system2"),
+     system2_run],
     position="top")
 
 kpi_strip = st.container()  # filled after the page runs, so it shows the latest results
@@ -537,6 +545,9 @@ kpi_strip = st.container()  # filled after the page runs, so it shows the latest
 current.run()
 
 with kpi_strip:
-    live = live_kpis()
+    # The strip follows the page: System 2 numbers on the System 2 page, System 1 numbers everywhere else.
+    on_s2 = current.url_path == system2_run.url_path
+    live = system2_page.live_values(T) if on_s2 else live_kpis()
     ui.brand_bar([(kid, name, kpi_text(kid, live[kid]), KPI_TARGET_TEXT[kid], {True: "ok", False: "bad", None: None}[kpi_ok(kid, live[kid])])
-                  for kid, name in {"K1": "Precision", "K2": "Recall", "K3": "Bad citations", "K8": "Latency"}.items()])
+                  for kid, name in {"K1": "Precision", "K2": "Recall", "K3": "Bad citations", "K8": "Latency"}.items()],
+                 "System 2 · MCP + agents" if on_s2 else "System 1 baseline")
