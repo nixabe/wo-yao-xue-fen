@@ -65,6 +65,9 @@
 | V2-03 | 23 citations to `STATS` rejected | statistics are real tool output | statistics have no record ID | give each statistics block a citable ID |
 | V2-04 | Inferences rejected as unstated causes (8 cases) | the sentences describe signals, not motives | the model's own "causal" tag and words like "indicating" | separate "motive" from "interpretation" |
 | V2-05 | Department latency over 120 s in 10 of 15 | wall clock | 3 drafts plus a judge call | fewer drafts, or run the consistency check only on flagged people |
+| V2-06 | "Why: Employee asked a colleague if they would be willing to be a reference." (E032, 1 of 3 repeats) | a signal, not a stated reason | the judge accepted its quote as a cause | stricter judge question with counter-examples |
+
+V2-01, V2-02 and V2-06 were fixed after the measured run (code checks and a judge that reads every claim); see [final report 7.4](final_report.md). Re-run with the real model on 2026-12-04; see [final report 7.6 and 7.7](final_report.md).
 
 ## 4. Refactoring journal
 
@@ -78,6 +81,10 @@
 | 6 | Reviewed our own code | Fixed: key-person disagreement was not reported as uncertain; one failed run aborted the whole analysis; a two-character quote could pass the evidence check. |
 | 7 | First live run | The number check rejected a true statement: the model quoted the department mean printed in its context, the auditor compared with the mean excluding that person. "seeking a meeting" was also treated as a cause. Both fixed before the measured run. |
 | 8 | Measured run, then read the output | 100% precision hid two wrong sentences and a design gap (V2-01 to V2-03). Read the claims, not just the score. |
+| 9 | Added MCP resources and checks for time, dates and word counts | Replayed on the 140 shown claims, the new checks reject exactly the two wrong sentences. |
+| 10 | Froze the thresholds and tested 90 new companies | True cases mostly survive; innocent look-alikes (family leave, release week) are not stopped. |
+| 11 | Re-ran the model on two companies | Precision 100%, recall 33–100%: the stricter judge also removes real cases, which are then listed as uncertain. |
+| 12 | Gave the judge sender, recipient, roles and metric definitions; re-ran two companies | On identical drafts rejections fell from 114 to 75 but verdicts hardly changed. New runs: precision 75–100%, recall 33–100%. |
 
 ---
 

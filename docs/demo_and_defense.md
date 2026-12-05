@@ -1,34 +1,31 @@
-# 期末繳交清單、示範影片腳本、答辯準備
+# 期末繳交清單（A3 海報版）
 
-依據《Final Project Implementation Guide》的 Final Deliverables。
+依據課程 2026-12 公告：期末改為 A3 海報展示加現場系統 Demo，作業以英文撰寫。原本的示範影片已取消。
 
-## 繳交清單
+## 時程
 
-| 項目 | 狀態 | 還要做什麼 |
+| 日期 | 要完成的事 | 狀態 |
 | --- | --- | --- |
-| GitHub repository 連結 | 程式在本機 | commit 並 push |
-| 3–5 分鐘示範影片 | 腳本如下 | 用真實模型錄影 |
-| Final Report：架構圖、代理流程圖、上下文管理規格 | [final_report.md](final_report.md) 草稿 | 補組員姓名；需要 PDF 就匯出（確認 Mermaid 圖有顯示出來） |
-| Verification Log & Reflection Journal | [verification_log_v2.0.md](verification_log_v2.0.md) 草稿 | 反思內容請用組員自己的話修改 |
-| 口頭報告與現場答辯 | 問答如下 | 投影片、排練、分配每位組員的段落 |
+| **12/13（日）23:59** | A3 海報 PDF 上傳 TronClass；GitHub repo 設為 **Public** | 海報草稿完成；缺組別、組員、QR code；repo 尚未公開 |
+| **12/18（五）** | 擺攤展示與 Demo（3–5 分鐘導覽） | 講稿：[pitch_script.md](pitch_script.md)，需排練 |
+| **2027/01/07（四）23:59** | 最終簡報（建議 8–10 頁）＋ GitHub 網址 | 要等 12/18 回饋與優化後才能做 |
 
-評分比重：MCP 整合與功能 30%、AI 驗證流程 30%、創新與解題 20%、口頭報告與答辯 20%。
+## 海報上傳前
 
-## 示範影片腳本（約 4 分鐘，英文旁白）
+1. 在 `poster/team.json` 填組別和組員姓名。
+2. 用 Edge 或 Chrome 打開 repo 網頁，用「建立此頁面的 QR 圖碼」下載，存成 `poster/qr.png`。
+3. 執行 `python poster/build.py`，打開產生的 PDF 檢查。
+4. 把 repo 設為 Public，用沒有登入 GitHub 的手機掃描 QR code。
 
-錄影前：啟動模型伺服器，`streamlit run app.py`，先完整跑一次確認時間。若分析超過 1 分鐘，剪掉等待畫面並在字幕註明。**下面的旁白描述的是設計上的行為，實際畫面不同時，照實際畫面講。**
+## 最終簡報要含的五部分（1/7）
 
-| 時間 | 畫面 | 旁白 |
-| --- | --- | --- |
-| 0:00–0:30 | 1 · Problem & KPIs | "HR cannot read 4,000 records a month. A wrong flag is worse than no flag, so trust is the real KPI." |
-| 0:30–1:10 | 2 · System 1 Demo、3 · Flaw Diagnosis | "One prompt, one answer. It credited messages to the wrong person, invented a motive, and used an injected note as evidence." |
-| 1:10–1:40 | 4 · Architecture | "Data now sits behind three MCP servers. The Analyst drafts, auditors check, and three runs are compared." |
-| 1:40–2:40 | 5 · System 2 Demo，Customer Support | 指出紅色資安事件："The injected text never reached the model." 打開一張卡片的 Verified evidence。 |
-| 2:40–3:20 | 同頁，Rejected by auditors、MCP tool calls | "Every rejection has a reason, and every data access is a traced MCP call." |
-| 3:20–3:45 | 3 · Flaw Diagnosis → Verification Log | "The auditors write the log themselves." |
-| 3:45–4:15 | 架構頁或投影片 | "What it still cannot do: check event order, resist a cleverly worded injection, or prove itself on real data." |
+1. 封面、組員貢獻表（百分比）、GitHub 網址
+2. 最終 MCP 架構圖（標出 12/18 之後的修改）
+3. **12/18 之後的優化成果與前後對照（主要計分）**：擺攤時請記下每一條回饋
+4. [VERIFICATION_LOG.md](../VERIFICATION_LOG.md) 裡 2–3 個「System 1 缺陷 → System 2 修正」案例
+5. 核心介面截圖、KPI 達成情況、反思
 
-## 答辯準備
+## 現場問答準備（中文）
 
 | 可能的問題 | 回答重點 |
 | --- | --- |
@@ -38,13 +35,8 @@
 | Then why use an LLM at all? | It reads text the statistics cannot: a reference request, a remark about being the only one who knows a job. Statistics only veto; they never add a finding. |
 | Can the injection guard be bypassed? | Yes, by rewording. The second layers are typed fields, the "data, not instructions" rule, and auditors that check claims against records. |
 | What if the auditor is wrong? | It happened (V-05, and `low_performance` in System 2). Auditors have unit tests, and vetoed labels stay visible as "needs review". |
-| Is 100% precision real? | On this synthetic company with 6 planted events, 3 repeats. Single unaudited drafts averaged 61%. The thresholds were tuned on the same data, and we found two wrong sentences that passed the audit. |
+| Is your precision real? | The first run was 100% on the company the rules were tuned on. Latest runs (2026-12-05, two companies): precision 75–100%, recall 33–100%. On the unseen company a release-week employee was flagged in 2 of 3 rounds. Single unaudited drafts there averaged 53%. Synthetic data only. |
 | Is it ethical? | Signals for a human conversation, never a verdict. Names, gender and age are hidden from the model. Access control and employee consent are not built and are required before real use. |
-| What about latency? | It misses our target: 156 s average per department against 120 s (System 1: about 95 s). Three drafts and a judge cost more than one call; the number of drafts is configurable. |
+| What about latency? | It misses our target: 152 s average per department against 120 s (System 1: about 95 s). Three drafts and a judge cost more than one call; the number of drafts is configurable. |
 
-## 錄影前檢查
-
-- [ ] `python -m unittest discover -s tests` 全部通過
-- [x] 真實模型實測完成（2026-12-02），數字已填進報告和驗證日誌；之後若改程式要重跑
-- [ ] 清掉或保留 `data/verification_log.csv`（Log 分頁會直接顯示它；System 2 每次分析會新增多筆）
-- [ ] 畫面上沒有露出 API 金鑰
+擺攤當天的檢查清單在 [pitch_script.md](pitch_script.md) 最後一節。

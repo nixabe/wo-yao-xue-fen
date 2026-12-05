@@ -1,0 +1,338 @@
+{
+ "what": "identical Analyst drafts audited by the previous and the new judge; departments only",
+ "sets": [
+  {
+   "drafts": "v2 drafts (original)",
+   "previous_judge": [
+    {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": [],
+     "uncertain": [],
+     "judge_rejections": 10,
+     "claims_shown": 19
+    },
+    {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "false_positives": [],
+     "missed": [
+      "E044"
+     ],
+     "uncertain": [
+      "E044"
+     ],
+     "judge_rejections": 7,
+     "claims_shown": 21
+    },
+    {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": [],
+     "uncertain": [],
+     "judge_rejections": 4,
+     "claims_shown": 21
+    }
+   ],
+   "new_judge": [
+    {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": [],
+     "uncertain": [],
+     "judge_rejections": 6,
+     "claims_shown": 23
+    },
+    {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": [],
+     "uncertain": [
+      "E008"
+     ],
+     "judge_rejections": 8,
+     "claims_shown": 21
+    },
+    {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": [],
+     "uncertain": [
+      "E008"
+     ],
+     "judge_rejections": 7,
+     "claims_shown": 20
+    }
+   ]
+  },
+  {
+   "drafts": "hold1 drafts (seed 5001)",
+   "previous_judge": [
+    {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "false_positives": [],
+     "missed": [
+      "E048"
+     ],
+     "uncertain": [
+      "E045",
+      "E048"
+     ],
+     "judge_rejections": 8,
+     "claims_shown": 25
+    },
+    {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "false_positives": [],
+     "missed": [
+      "E048"
+     ],
+     "uncertain": [
+      "E045",
+      "E048",
+      "E013"
+     ],
+     "judge_rejections": 13,
+     "claims_shown": 17
+    },
+    {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "false_positives": [],
+     "missed": [
+      "E048"
+     ],
+     "uncertain": [
+      "E045",
+      "E048",
+      "E013"
+     ],
+     "judge_rejections": 10,
+     "claims_shown": 20
+    }
+   ],
+   "new_judge": [
+    {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "false_positives": [],
+     "missed": [
+      "E048"
+     ],
+     "uncertain": [
+      "E045",
+      "E048"
+     ],
+     "judge_rejections": 2,
+     "claims_shown": 31
+    },
+    {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "false_positives": [],
+     "missed": [
+      "E048"
+     ],
+     "uncertain": [
+      "E045",
+      "E048"
+     ],
+     "judge_rejections": 2,
+     "claims_shown": 27
+    },
+    {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "false_positives": [],
+     "missed": [
+      "E048"
+     ],
+     "uncertain": [
+      "E045",
+      "E048"
+     ],
+     "judge_rejections": 7,
+     "claims_shown": 23
+    }
+   ]
+  },
+  {
+   "drafts": "v3 drafts (original)",
+   "previous_judge": [
+    {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "false_positives": [],
+     "missed": [
+      "E012"
+     ],
+     "uncertain": [
+      "E008",
+      "E012"
+     ],
+     "judge_rejections": 11,
+     "claims_shown": 13
+    },
+    {
+     "precision": 1.0,
+     "recall": 0.3333333333333333,
+     "false_positives": [],
+     "missed": [
+      "E012",
+      "E044"
+     ],
+     "uncertain": [
+      "E044",
+      "E008",
+      "E012"
+     ],
+     "judge_rejections": 10,
+     "claims_shown": 20
+    },
+    {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": [],
+     "uncertain": [
+      "E008"
+     ],
+     "judge_rejections": 15,
+     "claims_shown": 17
+    }
+   ],
+   "new_judge": [
+    {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "false_positives": [],
+     "missed": [
+      "E012"
+     ],
+     "uncertain": [
+      "E008",
+      "E012"
+     ],
+     "judge_rejections": 4,
+     "claims_shown": 18
+    },
+    {
+     "precision": 1.0,
+     "recall": 0.3333333333333333,
+     "false_positives": [],
+     "missed": [
+      "E012",
+      "E044"
+     ],
+     "uncertain": [
+      "E044",
+      "E008",
+      "E012"
+     ],
+     "judge_rejections": 13,
+     "claims_shown": 17
+    },
+    {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": [],
+     "uncertain": [
+      "E008"
+     ],
+     "judge_rejections": 14,
+     "claims_shown": 19
+    }
+   ]
+  },
+  {
+   "drafts": "hold2 drafts (seed 5002)",
+   "previous_judge": [
+    {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": [],
+     "uncertain": [
+      "E020",
+      "E036",
+      "E037"
+     ],
+     "judge_rejections": 10,
+     "claims_shown": 25
+    },
+    {
+     "precision": 0.75,
+     "recall": 1.0,
+     "false_positives": [
+      "E036"
+     ],
+     "missed": [],
+     "uncertain": [
+      "E020"
+     ],
+     "judge_rejections": 7,
+     "claims_shown": 26
+    },
+    {
+     "precision": 0.75,
+     "recall": 1.0,
+     "false_positives": [
+      "E036"
+     ],
+     "missed": [],
+     "uncertain": [
+      "E020"
+     ],
+     "judge_rejections": 9,
+     "claims_shown": 33
+    }
+   ],
+   "new_judge": [
+    {
+     "precision": 1.0,
+     "recall": 1.0,
+     "false_positives": [],
+     "missed": [],
+     "uncertain": [
+      "E036",
+      "E037"
+     ],
+     "judge_rejections": 4,
+     "claims_shown": 29
+    },
+    {
+     "precision": 0.75,
+     "recall": 1.0,
+     "false_positives": [
+      "E036"
+     ],
+     "missed": [],
+     "uncertain": [],
+     "judge_rejections": 3,
+     "claims_shown": 29
+    },
+    {
+     "precision": 0.75,
+     "recall": 1.0,
+     "false_positives": [
+      "E036"
+     ],
+     "missed": [],
+     "uncertain": [
+      "E020"
+     ],
+     "judge_rejections": 5,
+     "claims_shown": 35
+    }
+   ]
+  }
+ ]
+}
