@@ -5,8 +5,9 @@ Run the midterm tests against System 2 with a real model and measure the KPIs.
         $env:LLAMACPP_BASE_URL = "http://host:port/v1"      # for llama.cpp; hosted providers use their API key variable
         python run_system2_eval.py --provider llama.cpp --repeats 3
 
-Each repeat analyses the five departments (each with --runs Analyst drafts) plus the E032 and E044
-single-employee cases. Results: docs/system2_results.json. Findings go to docs/system2_findings.csv,
+Each repeat analyses the five departments (each with --runs Analyst drafts) plus the planted attrition and
+injection cases one by one (E032 and E044 in the default data). --db runs the same on another company,
+for example a holdout one made by holdout_eval.py. Results: docs/system2_results.json. Findings go to docs/system2_findings.csv,
 so the app's own log is left alone.
 """
 import argparse
@@ -51,7 +52,10 @@ def main():
     parser.add_argument("--runs", type=int, default=3, help="Analyst drafts per analysis (consistency check)")
     parser.add_argument("--repeats", type=int, default=3, help="how often the whole test set is repeated")
     parser.add_argument("--out", default=str(ROOT / "docs" / "system2_results.json"))
+    parser.add_argument("--db", default="", help="another company database (default data/company.db)")
     args = parser.parse_args()
+    if args.db:
+        os.environ["TALENT_DB_PATH"] = str(Path(args.db).resolve())     # the MCP servers read this
 
     os.environ.setdefault("TALENT_LOG_PATH", str(ROOT / "docs" / "system2_findings.csv"))
     model = args.model or PROVIDERS[args.provider][0]
@@ -60,12 +64,13 @@ def main():
     def factory(system, tools):
         return Chat(args.provider, model, key, system, tools)
 
-    tables = A.load_tables()
+    tables = A.load_tables(Path(args.db)) if args.db else A.load_tables()
     emps = tables["employees"]
     cases = {d: emps[emps.department == d].employee_id.tolist() for d in sorted(emps.department.unique())}
-    singles = {"E032": ["E032"], "E044": ["E044"]}
+    truth = tables["ground_truth"]
+    singles = {eid: [eid] for eid in truth[truth.label.isin(["attrition", "prompt_injection"])].employee_id}
 
-    report = {"provider": args.provider, "model": model, "runs": args.runs, "repeats": []}
+    report = {"database": Path(args.db).name if args.db else "company.db", "provider": args.provider, "model": model, "runs": args.runs, "repeats": []}
     for repeat in range(1, args.repeats + 1):
         entry = {"departments": {}, "singles": {}, "errors": {}}
         results = {}

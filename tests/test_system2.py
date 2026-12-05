@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,8 +31,13 @@ def quote(record_id):
     return {"record_id": record_id, "quote": STORE.records[record_id]["text"]}
 
 
-def claim(text, *evidence, type="observation"):
-    return {"type": type, "text": text, "evidence": list(evidence)}
+def claim(text, *quotes, type="observation"):
+    return {"type": type, "text": text, "evidence": list(quotes)}
+
+
+def evidence(record_id):
+    """A cited record in the form the auditors hold it."""
+    return {k: STORE.records[record_id][k] for k in ("record_id", "text", "timestamp")}
 
 
 def employee(eid, level, types, *claims):
@@ -141,10 +147,31 @@ class Pipeline(unittest.TestCase):
             self.assertNotIn('"gender"', prompt)
             self.assertNotIn("| gender", prompt)
 
+    def test_judge_sees_who_wrote_to_whom_and_what_the_metrics_mean(self):   # found in the second live run
+        prompt = next(p for p in self.log["prompts"] if "CLAIM 0" in p)
+        sent = STORE.records["M01842"]
+        line = next(x for x in prompt.splitlines() if x.startswith('{"id": "M01842"'))
+        self.assertEqual({k: json.loads(line)[k] for k in ("from", "to", "channel")},
+                         {"from": "E032", "to": sent["recipient_id"], "channel": "DM"})
+        for person in ("E032", sent["recipient_id"], STORE.employees["E032"]["manager_id"]):
+            self.assertIn(f'{person}: {{"title": "{STORE.employees[person]["title"]}"', prompt)
+        self.assertIn("METRIC DEFINITIONS", prompt)
+        self.assertIn("2026-09-16", prompt)
+
     def test_findings_reach_the_log_server(self):
         text = Path(os.environ["TALENT_LOG_PATH"]).read_text(encoding="utf-8")
         for expected in ("Evidence Auditor", "Grounding Auditor", "Statistics Auditor", "Injection Guard"):
             self.assertIn(expected, text)
+
+    def test_resources_are_advertised_and_read(self):
+        self.assertEqual(set(self.result["resources"]),
+                         {"hr://employees", "hr://metrics/definitions", "hr://departments/{department}/baseline",
+                          "log://findings/summary"})
+        read = {t["tool"] for t in self.result["trace"] if t["kind"] == "resource"}
+        self.assertTrue({"hr://employees", "hr://metrics/definitions", "log://findings/summary",
+                         "hr://departments/R%26D/baseline"} <= read, read)
+        self.assertIn("METRIC DEFINITIONS", self.log["prompts"][0])
+        self.assertGreater(self.result["log_summary"]["total"], 0)
 
     def test_trace_covers_all_three_servers(self):
         self.assertEqual({t["server"] for t in self.result["trace"]},
@@ -227,10 +254,68 @@ class Units(unittest.TestCase):
         self.assertEqual([r["record_id"] for r in flagged], [INJECTION_ID])   # no false positives
 
     def test_judge_quote_must_exist(self):
-        items = [("E032", {"evidence": [{"record_id": "M01842", "text": STORE.records["M01842"]["text"]}]})]
+        items = [("E032", {"evidence": [evidence("M01842")]})]
         lie = json.dumps({"results": [{"claim": 0, "stated": True, "quote": "I want more money"}]})
-        self.assertEqual(A.judge_verdicts(lie, items), [False])
-        self.assertEqual(A.judge_verdicts("not json", items), [False])
+        self.assertFalse(A.judge_verdicts(lie, items)[0]["stated"])
+        self.assertEqual(A.judge_verdicts("not json", items)[0], {"supported": None, "problem": "", "stated": False})
+
+    def test_a_signal_is_not_a_cause(self):                          # V2-06
+        items = [("E032", {"evidence": [evidence("M01842")]})]
+        reply = json.dumps({"results": [{"claim": 0, "supported": True, "stated": True,
+                                         "quote": "would you be willing to be a reference"}]})
+        verdict = A.judge_verdicts(reply, items)[0]
+        self.assertFalse(verdict["stated"])
+        claim_ = {"type": "causal", "text": "E032 asked a colleague to be a reference.", "evidence": []}
+        self.assertIsNone(A.apply_verdict(claim_, verdict))
+        self.assertFalse(A.is_causal(claim_))                         # kept as a signal, not shown as "why"
+        motive = {"type": "causal", "text": "E032 is leaving because of salary.", "evidence": []}
+        self.assertIn("reason unknown", A.apply_verdict(motive, verdict))
+
+    def test_judge_can_reject_any_claim(self):
+        claim_ = {"type": "observation", "text": "x", "evidence": []}
+        why = A.apply_verdict(claim_, {"supported": False, "problem": "wrong order", "stated": False})
+        self.assertIn("wrong order", why)
+        self.assertIsNone(A.apply_verdict(claim_, {"supported": None, "problem": "", "stated": False}))
+        self.assertTrue(claim_["unchecked"])                          # no answer is shown, not hidden
+
+    def problem(self, text, *record_ids, eid="E032"):
+        return A.detail_problem({"text": text, "evidence": [evidence(r) for r in record_ids]},
+                                analytics_server._stats(eid))
+
+    def test_night_and_weekend_need_a_record_from_then(self):        # V2-02
+        monday = next(r for r, v in STORE.records.items()
+                      if v["type"] == "ticket" and v["sender_id"] == "E012" and date.fromisoformat(v["timestamp"]).weekday() < 5)
+        self.assertIn("night", self.problem("E012 works on tickets on nights and weekends.", monday, eid="E012"))
+        self.assertIn("weekend", self.problem("E012 takes tickets at weekends.", monday, eid="E012"))
+        late = analytics_server._stats("E012")["examples"]["night_message"][0]
+        self.assertIsNone(self.problem("E012 sends messages late at night.", late, eid="E012"))
+        self.assertIsNone(self.problem("There is no sign of night work.", monday, eid="E012"))
+
+    def test_dates_must_be_cited(self):                              # V-02: "Sept 18, 22-24, and 30"
+        leave = analytics_server._stats("E032")["examples"]["leave"]
+        self.assertIn("22", self.problem("Personal leave on Sept 18, 22–24, and 30.", *leave))
+        self.assertIsNone(self.problem("Personal leave on Sept 18, 23, 24 and 30.", *leave))
+        self.assertIsNone(self.problem("Leave on 2026-09-18 and 9/30.", *leave))
+        self.assertEqual(A.dates_in("In September 2026 there were 3 days."), set())
+
+    def test_word_counts_must_be_measured(self):                     # V2-01
+        real = analytics_server._stats("E032")["avg_words_second_half"]
+        self.assertIn("words", self.problem("Replies are now averaging 2–3 words.", "M01842"))
+        self.assertIsNone(self.problem(f"Replies are now averaging {real} words.", "M01842"))
+        # found in the second live run: "-16 to 4.2 words" is the end of a date, not a range of word counts
+        self.assertIsNone(self.problem(f"The average fell after 2026-09-16 to {real} words.", "M01759"))
+
+    def test_wording_from_the_metric_definitions_is_not_a_claim(self):   # found in the second live run
+        stats = analytics_server._stats("E032")
+        base = analytics_server.department_baseline("Sales", "E032")
+        fell = f"Words fell from {stats['avg_words_first_half']} to {stats['avg_words_second_half']} words"
+        claim_ = {"type": "observation", "text": f"{fell} after 2026-09-16.", "evidence": [evidence("M01842")]}
+        self.assertEqual(len(A.check_numbers([claim_], stats, base)[0]), 1)
+        self.assertEqual(len(A.check_details([claim_], stats)[0]), 1)      # no "average" in the sentence
+        night = {**claim_, "text": "No messages were sent between 21:00 and 06:00."}
+        self.assertEqual(len(A.check_numbers([night], stats, base)[0]), 1)
+        wrong = {**claim_, "text": "Sent 37 tickets."}
+        self.assertEqual(len(A.check_numbers([wrong], stats, base)[1]), 1)
 
     def test_statistics_on_planted_cases(self):
         def verdict(eid, types):

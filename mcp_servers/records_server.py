@@ -85,5 +85,11 @@ def scan_security_events(employee_ids: list[str] | None = None) -> dict[str, Any
     return {"events": events}
 
 
+@mcp.resource("hr://employees", mime_type="application/json")
+def employee_roster() -> dict[str, Any]:
+    """Anonymized roster of the company. Context the client application loads; the model does not choose it."""
+    return {"employees": [dict(e) for e in store().employees.values()]}
+
+
 if __name__ == "__main__":
     mcp.run("stdio")

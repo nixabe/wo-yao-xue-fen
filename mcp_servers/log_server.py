@@ -6,6 +6,7 @@ Set TALENT_LOG_PATH to write somewhere else (tests and evaluation runs do).
 """
 import csv
 import os
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -64,6 +65,14 @@ def query_findings(error_type: str = "", since: str = "") -> dict[str, Any]:
     rows = [r for r in _read()
             if (not error_type or r["error_type"] == error_type) and (not since or r["timestamp"] >= since)]
     return {"count": len(rows), "findings": rows[-100:]}
+
+
+@mcp.resource("log://findings/summary", mime_type="application/json")
+def findings_summary() -> dict[str, Any]:
+    """Counts of stored findings by error type and by the check that produced them."""
+    rows = _read()
+    return {"total": len(rows), "by_error_type": dict(Counter(r["error_type"] for r in rows)),
+            "by_check": dict(Counter(r["test"] for r in rows))}
 
 
 if __name__ == "__main__":

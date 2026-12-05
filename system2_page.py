@@ -88,6 +88,10 @@ def _show(key: str, result: dict, tables: dict, names: dict, s1_results: dict):
     if result["tools_unavailable"]:
         st.warning("This model server refused tool calling: the Analyst used only the pre-fetched MCP results.")
 
+    if result.get("unchecked_claims"):
+        st.warning(f"The judge gave no usable answer for {result['unchecked_claims']} claim(s). They passed the "
+                   "code checks only.")
+
     employees = tables["employees"]
     if key in set(employees.department) and key in s1_results:
         cards = {"System 1": A.scorecard(tables, {key: s1_results[key]}),
@@ -105,7 +109,11 @@ def _show(key: str, result: dict, tables: dict, names: dict, s1_results: dict):
     if not items:
         st.info("No employee was flagged in this analysis.")
 
-    with st.expander(f"MCP tool calls · {len(result['trace'])}"):
+    summary = result.get("log_summary")
+    if summary:
+        by_type = ", ".join(f"{k}: {v}" for k, v in sorted(summary["by_error_type"].items())) or "none"
+        st.caption(f"Verification log (MCP resource log://findings/summary): {summary['total']} findings · {by_type}")
+    with st.expander(f"MCP calls (tools and resources) · {len(result['trace'])}"):
         st.dataframe(pd.DataFrame([{**t, "args": str(t["args"])} for t in result["trace"]]), hide_index=True)
     with st.expander(f"Context given to the Analyst · {result['context_chars']:,} characters"):
         st.text(result["prompt"])

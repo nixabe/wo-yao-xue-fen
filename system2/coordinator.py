@@ -36,26 +36,29 @@ async def _analyst_run(hub, chat_factory, prompt, scope):
     return turn.text, getattr(chat, "tools_unavailable", False)
 
 
-async def _audit_run(hub, chat_factory, draft, stats, baselines):
-    """Evidence, number, cause and statistics checks on one draft."""
-    audited, to_judge = {}, []
+async def _audit_run(hub, chat_factory, draft, stats, baselines, judge_context):
+    """Evidence, number, detail, judge and statistics checks on one draft."""
+    audited, to_judge, facts = {}, [], {}
     for eid, item in draft.items():
         claims, rejected = await A.evidence_auditor(hub, eid, item["claims"])
         claims, bad_numbers = A.check_numbers(claims, stats[eid], baselines[eid])
         rejected += bad_numbers
-        to_judge += [(eid, c) for c in claims if A.is_causal(c)]
+        claims, bad_details = A.check_details(claims, stats[eid])
+        rejected += bad_details
+        to_judge += [(eid, c) for c in claims]
+        facts[eid] = {"person": {k: v for k, v in stats[eid].items() if k not in ("examples", "employee_id")},
+                      "department_means": baselines[eid].get("shown_means", {})}
         audited[eid] = {**item, "claims": claims, "rejected": rejected}
 
     if to_judge:
         judge = chat_factory(A.JUDGE_SYSTEM, [])
-        reply = await asyncio.to_thread(judge.send, A.judge_prompt(to_judge))
-        for (eid, claim), stated in zip(to_judge, A.judge_verdicts(reply.text, to_judge)):
-            if not stated:
+        reply = await asyncio.to_thread(judge.send, A.judge_prompt(to_judge, facts, judge_context))
+        for (eid, claim), verdict in zip(to_judge, A.judge_verdicts(reply.text, to_judge)):
+            why = A.apply_verdict(claim, verdict)
+            if why:
                 audited[eid]["claims"].remove(claim)
-                audited[eid]["rejected"].append({
-                    "auditor": "Grounding", "claim": claim["text"],
-                    "reason": "no cited record states this cause; replaced by 'reason unknown'",
-                    "error_type": "hallucination"})
+                audited[eid]["rejected"].append({"auditor": "Grounding", "claim": claim["text"], "reason": why,
+                                                 "error_type": "hallucination"})
 
     for eid, item in audited.items():
         supported, vetoed = A.statistics_auditor(item["risk_types"], stats[eid], baselines[eid])
@@ -96,12 +99,12 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
     ids = list(dict.fromkeys(ids))
     async with ToolHub() as hub:
         events = await A.injection_guard(hub, ids)
-        context, stats, baselines = await A.build_context(hub, ids)
+        context, stats, baselines, judge_context = await A.build_context(hub, ids)
         prompt = A.ANALYST_TASK + "\n\n" + context
 
         replies = await asyncio.gather(*[_analyst_run(hub, chat_factory, prompt, set(ids)) for _ in range(runs)],
                                        return_exceptions=True)
-        audited, failed, raw = [], [], []
+        drafts, failed, raw = [], [], []
         tools_unavailable = False
         for reply in replies:
             if isinstance(reply, BaseException):     # one lost run should not lose the others
@@ -114,17 +117,24 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
             if err:
                 failed.append(err)
                 continue
-            audited.append(await _audit_run(hub, chat_factory, draft, stats, baselines))
+            drafts.append(draft)
+        # Drafts are audited side by side: each audit waits for its own judge call.
+        audited = await asyncio.gather(*[_audit_run(hub, chat_factory, d, stats, baselines, judge_context)
+                                         for d in drafts])
         if not audited:
             raise AnalysisFailed(f"No run returned a readable answer: {failed[0] if failed else 'no runs'}")
 
         merged = A.consistency_checker(audited)
         if log:
             await _log_findings(hub, label, events, merged, failed)
+        log_summary = await hub.read("coordinator", "log://findings/summary")
 
         return {
             "employees": merged,
             "security_events": events,
+            "log_summary": log_summary,
+            "unchecked_claims": sum(bool(c.get("unchecked")) for e in merged for c in e["claims"]),
+            "resources": hub.resource_uris,
             "runs": len(audited),
             "failed_runs": failed,
             "tools_unavailable": tools_unavailable,

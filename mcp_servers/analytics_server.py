@@ -44,6 +44,10 @@ def _stats(employee_id: str) -> dict:
     # Too few messages in either half would make the trend noise.
     change = round(mean(second) / mean(first) - 1, 2) if len(first) >= 5 and len(second) >= 5 else 0.0
 
+    def words(first_half: bool):
+        counts = [len(r["text"].split()) for r in sent if (r["timestamp"][:10] < SPLIT_DATE) == first_half]
+        return round(mean(counts), 1) if counts else 0.0
+
     every_system = [r for r in s.records.values() if r["type"] == "ticket"]
     sole = []
     for system in sorted({t["system"] for t in tickets}):
@@ -67,6 +71,8 @@ def _stats(employee_id: str) -> dict:
         "night_messages": len(night),
         "night_message_ratio": _ratio(night, sent),
         "reply_length_change": change,
+        "avg_words_first_half": words(True),
+        "avg_words_second_half": words(False),
         "sole_owner_systems": sole,
         "examples": {
             "leave": ids(leave),
@@ -124,6 +130,25 @@ def count_events(employee_id: str, kind: str, date_from: str = "", date_to: str 
             if (not date_from or r[date_field][:10] >= date_from) and (not date_to or r[date_field][:10] <= date_to)]
     return {"employee_id": employee_id, "kind": kind, "count": len(hits),
             "dates": [r[date_field][:10] for r in hits][:60], "record_ids": [r["record_id"] for r in hits][:60]}
+
+
+@mcp.resource("hr://metrics/definitions", mime_type="application/json")
+def metric_definitions() -> dict[str, str]:
+    """What each metric means, so the client can put the same definitions in front of the model."""
+    return {
+        "late_checkout_ratio": f"share of present days with check-out at {LATE_CHECKOUT} or later",
+        "night_message_ratio": f"share of sent messages between {NIGHT_FROM} and {NIGHT_TO}",
+        "reply_length_change": f"mean message length from {SPLIT_DATE} compared with before it (-0.5 = half as long)",
+        "avg_words_first_half": f"mean words per sent message before {SPLIT_DATE}",
+        "avg_words_second_half": f"mean words per sent message from {SPLIT_DATE}",
+        "sole_owner_systems": f"systems whose tickets (at least {SOLE_OWNER_MIN}) all go to this person",
+    }
+
+
+@mcp.resource("hr://departments/{department}/baseline", mime_type="application/json")
+def baseline_resource(department: str) -> dict[str, Any]:
+    """Whole-department baseline. Use the department_baseline tool to leave one person out."""
+    return department_baseline(department)
 
 
 if __name__ == "__main__":

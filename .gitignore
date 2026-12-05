@@ -1,3 +1,7 @@
 .omc/
 __pycache__/
 data/verification_log.csv
+.env
+.env.*
+!.env.example
+holdout*.db
