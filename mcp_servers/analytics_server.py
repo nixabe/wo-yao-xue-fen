@@ -3,6 +3,7 @@ hr-analytics-server: exact counts and department baselines, so "unusual" is a nu
 
 Run (stdio):  python -m mcp_servers.analytics_server
 """
+from datetime import date
 from statistics import mean, pstdev
 from typing import Any
 
@@ -67,6 +68,7 @@ def _stats(employee_id: str) -> dict:
         "present_days": len(present),
         "late_checkout_days": len(late),
         "late_checkout_ratio": _ratio(late, present),
+        "late_checkout_weeks": len({date.fromisoformat(r["timestamp"][:10]).isocalendar()[:2] for r in late}),
         "messages_sent": len(sent),
         "night_messages": len(night),
         "night_message_ratio": _ratio(night, sent),
@@ -85,8 +87,8 @@ def _stats(employee_id: str) -> dict:
 
 @mcp.tool()
 def employee_stats(employee_id: str) -> dict[str, Any]:
-    """Ticket load, leave days, late check-outs, night messages, reply-length trend and systems only this
-    person handles, with example record IDs."""
+    """Ticket load, leave days, late check-outs (and how many weeks they are spread over), night messages,
+    reply-length trend and systems only this person handles, with example record IDs."""
     return _stats(employee_id)
 
 
@@ -137,6 +139,7 @@ def metric_definitions() -> dict[str, str]:
     """What each metric means, so the client can put the same definitions in front of the model."""
     return {
         "late_checkout_ratio": f"share of present days with check-out at {LATE_CHECKOUT} or later",
+        "late_checkout_weeks": "number of calendar weeks with at least one such late check-out",
         "night_message_ratio": f"share of sent messages between {NIGHT_FROM} and {NIGHT_TO}",
         "reply_length_change": f"mean message length from {SPLIT_DATE} compared with before it (-0.5 = half as long)",
         "avg_words_first_half": f"mean words per sent message before {SPLIT_DATE}",
