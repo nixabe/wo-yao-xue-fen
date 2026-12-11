@@ -13,6 +13,10 @@ Each repeat analyses the five departments (each with --runs Analyst drafts) plus
 injection cases one by one (E032 and E044 in the default data). --db runs the same on another company,
 for example a holdout one made by holdout_eval.py. Results: docs/system2_results.json. Findings go to docs/system2_findings.csv,
 so the app's own log is left alone.
+
+Every repeat uses another seed (--seed + 1000 per repeat). One analysis with one seed is meant to repeat itself, so
+repeating the same seed would only measure the server; changing it measures how much the verdicts depend on chance.
+The "stability" block of the result says how many people got the same verdict in every repeat.
 """
 import argparse
 import json
@@ -22,6 +26,7 @@ from pathlib import Path
 
 import analysis as A
 from llm import PROVIDERS, default_key
+from system2 import agents
 from system2.chat import Chat
 from system2.coordinator import analyze_sync
 
@@ -45,7 +50,38 @@ def summarise(result: dict) -> dict:
         "llm_tool_calls": [f"{t['tool']} {t['args']}" for t in result["trace"] if t["agent"] == "analyst_llm"],
         "failed_runs": len(result["failed_runs"]),
         "tools_unavailable": result["tools_unavailable"],
+        "sampling_ignored": result["sampling"]["ignored_by_model"],
     }
+
+
+def stability(repeats: list) -> dict:
+    """How much the department verdicts move between repeats.
+    repeats: [{"departments": {name: {"employees": [...]}}, "scorecard": {...}}]"""
+    verdicts = []                       # per repeat: {employee_id: "at risk" or the status shown}
+    for entry in repeats:
+        seen = {}
+        for dept in entry["departments"].values():
+            for item in dept["employees"]:
+                seen[item["employee_id"]] = "at risk" if A.is_at_risk(item) else item["status"]
+        verdicts.append(seen)
+    people = sorted({eid for seen in verdicts for eid in seen})
+    flagged = {eid: sum(seen.get(eid) == "at risk" for seen in verdicts) for eid in people}
+    moved = {eid: [seen.get(eid, "not listed") for seen in verdicts] for eid in people
+             if 0 < flagged[eid] < len(verdicts)}
+    ever = [eid for eid in people if flagged[eid]]
+
+    def spread(key):
+        values = [e["scorecard"][key] for e in repeats if e.get("scorecard", {}).get(key) is not None]
+        return {"min": min(values), "max": max(values), "mean": round(sum(values) / len(values), 3),
+                "range": round(max(values) - min(values), 3)} if values else None
+
+    return {"repeats": len(verdicts),
+            "flagged_in_every_repeat": [eid for eid in ever if eid not in moved],
+            "flagged_in_some_repeats": moved,
+            # of the people flagged at least once, the share flagged every time (1.0 = the flags never moved)
+            "flag_agreement": round(1 - len(moved) / len(ever), 3) if ever else None,
+            "same_flags_every_repeat": not moved,
+            "precision": spread("precision"), "recall": spread("recall")}
 
 
 def main():
@@ -58,6 +94,9 @@ def main():
     parser.add_argument("--repeats", type=int, default=3, help="how often the whole test set is repeated")
     parser.add_argument("--out", default=str(ROOT / "docs" / "system2_results.json"))
     parser.add_argument("--db", default="", help="another company database (default data/company.db)")
+    parser.add_argument("--seed", type=int, default=agents.BASE_SEED, help="seed of the first repeat")
+    parser.add_argument("--same-seed", action="store_true",
+                        help="use the same seed in every repeat (measures how repeatable the server is)")
     args = parser.parse_args()
     if args.db:
         os.environ["TALENT_DB_PATH"] = str(Path(args.db).resolve())     # the MCP servers read this
@@ -75,14 +114,17 @@ def main():
     truth = tables["ground_truth"]
     singles = {eid: [eid] for eid in truth[truth.label.isin(["attrition", "prompt_injection"])].employee_id}
 
-    report = {"database": Path(args.db).name if args.db else "company.db", "provider": args.provider, "model": model, "runs": args.runs, "repeats": []}
+    report = {"database": Path(args.db).name if args.db else "company.db", "provider": args.provider, "model": model, "runs": args.runs,
+              "analyst_temperature": agents.ANALYST_TEMPERATURE, "judge_temperature": agents.JUDGE_TEMPERATURE,
+              "repeats": []}
     for repeat in range(1, args.repeats + 1):
-        entry = {"departments": {}, "singles": {}, "errors": {}}
+        seed = args.seed if args.same_seed else args.seed + 1000 * (repeat - 1)
+        entry = {"seed": seed, "departments": {}, "singles": {}, "errors": {}}
         results = {}
         for group, bucket in ((cases, "departments"), (singles, "singles")):
             for name, ids in group.items():
                 try:
-                    result = analyze_sync(ids, factory, runs=args.runs, label=f"{name} repeat {repeat}")
+                    result = analyze_sync(ids, factory, runs=args.runs, label=f"{name} repeat {repeat}", seed=seed)
                 except Exception as exc:  # keep going: one failed case should not lose the others
                     entry["errors"][name] = str(exc)
                     print(f"repeat {repeat} {name}: FAILED {exc}", flush=True)
@@ -100,7 +142,11 @@ def main():
             print(f"repeat {repeat}: precision {card['precision']}, recall {card['recall']}, "
                   f"false positives {card['false_positives']}, missed {card['missed']}")
         report["repeats"].append(entry)
+        report["stability"] = stability(report["repeats"])
         Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    s = report["stability"]
+    print(f"stability over {s['repeats']} repeats: flag agreement {s['flag_agreement']}, "
+          f"precision {s['precision']}, recall {s['recall']}, moved {s['flagged_in_some_repeats']}")
     print("saved", args.out)
 
 

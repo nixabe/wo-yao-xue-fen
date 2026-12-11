@@ -295,6 +295,24 @@ class Providers(unittest.TestCase):
                 Chat("Clef-Flash", "", "", "system")
 
 
+class Stability(unittest.TestCase):
+    def test_flags_that_move_between_repeats_are_counted(self):
+        import run_system2_eval
+
+        def repeat(precision, **people):
+            items = [{"employee_id": e, "risk_level": "high" if v == "at risk" else "low",
+                      "risk_types": ["burnout"] if v == "at risk" else [], "status": v} for e, v in people.items()]
+            return {"departments": {"R&D": {"employees": items}}, "scorecard": {"precision": precision, "recall": 1.0}}
+
+        s = run_system2_eval.stability([repeat(1.0, E012="at risk", E036="uncertain"),
+                                        repeat(0.5, E012="at risk", E036="at risk"),
+                                        repeat(1.0, E012="at risk")])
+        self.assertEqual(s["flagged_in_every_repeat"], ["E012"])
+        self.assertEqual(s["flagged_in_some_repeats"], {"E036": ["uncertain", "at risk", "not listed"]})
+        self.assertEqual((s["flag_agreement"], s["same_flags_every_repeat"]), (0.5, False))
+        self.assertEqual((s["precision"]["range"], s["recall"]["range"]), (0.5, 0.0))
+
+
 class Resilience(unittest.TestCase):
     def test_one_failed_run_does_not_lose_the_others(self):
         calls = []
