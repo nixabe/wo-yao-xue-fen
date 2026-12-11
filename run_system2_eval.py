@@ -61,8 +61,8 @@ def main():
     model = args.model or PROVIDERS[args.provider][0]
     key = default_key(args.provider)
 
-    def factory(system, tools):
-        return Chat(args.provider, model, key, system, tools)
+    def factory(system, tools, **sampling):
+        return Chat(args.provider, model, key, system, tools, **sampling)
 
     tables = A.load_tables(Path(args.db)) if args.db else A.load_tables()
     emps = tables["employees"]

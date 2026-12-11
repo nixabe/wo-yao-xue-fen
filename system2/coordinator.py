@@ -3,7 +3,9 @@ The Agent Coordinator: runs one System 2 analysis from guard to consistency chec
 
     result = analyze_sync(["E012", "E044"], chat_factory, runs=3)
 
-`chat_factory(system, tools)` returns an object like system2.chat.Chat, so tests can pass a scripted model.
+`chat_factory(system, tools, temperature=..., seed=...)` returns an object like system2.chat.Chat, so tests can
+pass a scripted model. Draft k is sampled with seed + k and the judge with seed, so one analysis can be repeated;
+pass another `seed` to see how much the result depends on it.
 The result has the same {"employees": [...]} shape as System 1, so analysis.scorecard() scores both.
 """
 import asyncio
@@ -18,8 +20,9 @@ class AnalysisFailed(RuntimeError):
     pass
 
 
-async def _analyst_run(hub, chat_factory, prompt, scope):
-    chat = chat_factory(A.ANALYST_SYSTEM, [hub.schemas[n] for n in A.ANALYST_TOOLS])
+async def _analyst_run(hub, chat_factory, prompt, scope, seed):
+    chat = chat_factory(A.ANALYST_SYSTEM, [hub.schemas[n] for n in A.ANALYST_TOOLS],
+                        temperature=A.ANALYST_TEMPERATURE, seed=seed)
     turn = await asyncio.to_thread(chat.send, prompt)
     rounds = 0
     while turn.calls:
@@ -33,17 +36,18 @@ async def _analyst_run(hub, chat_factory, prompt, scope):
             else:
                 results.append((call.id, await A.run_tool_for_analyst(hub, call.name, call.args, scope)))
         turn = await asyncio.to_thread(chat.reply, results)
-    return turn.text, getattr(chat, "tools_unavailable", False)
+    return turn.text, getattr(chat, "tools_unavailable", False), getattr(chat, "sampling_ignored", False)
 
 
-async def _judge(chat_factory, items, facts, judge_context) -> list:
+async def _judge(chat_factory, items, facts, judge_context, seed) -> list:
     """Verdicts for [(employee_id, claim)], in batches. A batch whose reply cannot be read is asked once more."""
     async def one(batch):
         prompt = A.judge_prompt(batch, facts, judge_context)
         verdicts = []
-        for _ in range(2):
+        for attempt in range(2):            # the second attempt has another seed, or it would repeat the first
             try:
-                reply = await asyncio.to_thread(chat_factory(A.JUDGE_SYSTEM, []).send, prompt)
+                judge = chat_factory(A.JUDGE_SYSTEM, [], temperature=A.JUDGE_TEMPERATURE, seed=seed + attempt)
+                reply = await asyncio.to_thread(judge.send, prompt)
             except Exception as exc:        # a lost judge call leaves claims marked "unchecked"; it loses no run
                 reply = type("Reply", (), {"text": f"judge call failed: {exc}"})
             verdicts = A.judge_verdicts(reply.text, batch)
@@ -55,7 +59,7 @@ async def _judge(chat_factory, items, facts, judge_context) -> list:
     return [v for batch in await asyncio.gather(*map(one, batches)) for v in batch]
 
 
-async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context) -> list:
+async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed) -> list:
     """Audit all drafts together.
 
     Code checks run per draft. The judge then reads every distinct surviving sentence once, so the same sentence
@@ -80,7 +84,7 @@ async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context) -> 
             for claim in item["claims"]:
                 pool.setdefault((eid, claim["text"]), claim)
     to_judge = [(eid, claim) for (eid, _), claim in pool.items()]
-    verdicts = dict(zip(pool, await _judge(chat_factory, to_judge, facts, judge_context))) if to_judge else {}
+    verdicts = dict(zip(pool, await _judge(chat_factory, to_judge, facts, judge_context, seed))) if to_judge else {}
 
     survivors = set()                           # employees with at least one sentence left in any draft
     for run in audited:
@@ -128,7 +132,8 @@ async def _log_findings(hub, label, events, merged, failed_runs):
         await add("Analyst run", label, err, "a readable answer in the requested format", "format error")
 
 
-async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis", log: bool = True) -> dict:
+async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis", log: bool = True,
+                  seed: int = A.BASE_SEED) -> dict:
     started = time.time()
     ids = list(dict.fromkeys(ids))
     async with ToolHub() as hub:
@@ -136,16 +141,18 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
         context, stats, baselines, judge_context = await A.build_context(hub, ids)
         prompt = A.ANALYST_TASK + "\n\n" + context
 
-        replies = await asyncio.gather(*[_analyst_run(hub, chat_factory, prompt, set(ids)) for _ in range(runs)],
+        replies = await asyncio.gather(*[_analyst_run(hub, chat_factory, prompt, set(ids), seed + k + 1)
+                                         for k in range(runs)],
                                        return_exceptions=True)
         drafts, failed, raw = [], [], []
-        tools_unavailable = False
+        tools_unavailable = sampling_ignored = False
         for reply in replies:
             if isinstance(reply, BaseException):     # one lost run should not lose the others
                 failed.append(f"{type(reply).__name__}: {reply}")
                 continue
-            text, no_tools = reply
+            text, no_tools, unpinned = reply
             tools_unavailable |= no_tools
+            sampling_ignored |= unpinned
             raw.append(text)
             draft, err = A.parse_draft(text, set(ids))
             if err:
@@ -154,7 +161,7 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
             drafts.append(draft)
         if not drafts:
             raise AnalysisFailed(f"No run returned a readable answer: {failed[0] if failed else 'no runs'}")
-        audited = await _audit(hub, chat_factory, drafts, stats, baselines, judge_context)
+        audited = await _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed)
 
         merged = A.consistency_checker(audited)
         if log:
@@ -170,6 +177,8 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
             "runs": len(audited),
             "failed_runs": failed,
             "tools_unavailable": tools_unavailable,
+            "sampling": {"seed": seed, "analyst_temperature": A.ANALYST_TEMPERATURE,
+                         "judge_temperature": A.JUDGE_TEMPERATURE, "ignored_by_model": sampling_ignored},
             "seconds": round(time.time() - started, 1),
             "context_chars": len(prompt),
             "prompt": prompt,

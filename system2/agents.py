@@ -34,6 +34,11 @@ MAX_EXAMPLES = 3
 MAX_TOOL_ROUNDS = 6
 MAX_TOOL_RESULT_CHARS = 6000
 MIN_QUOTE_CHARS = 8
+# Sampling. The judge is a classifier: no randomness. The drafts must differ from each other, or comparing them
+# says nothing, so each draft has its own seed; the seeds are fixed, so the same analysis repeats.
+ANALYST_TEMPERATURE = 0.2
+JUDGE_TEMPERATURE = 0.0
+BASE_SEED = 20261205
 JUDGE_BATCH = 40                # claims per judge call: a longer reply is more likely to be cut off or garbled
 ANALYST_TOOLS = ("get_record", "list_records", "employee_stats", "count_events")   # least privilege: read only
 

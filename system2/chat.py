@@ -6,8 +6,12 @@ A conversation with tool calling for the same four providers as llm.py.
     turn = chat.reply([(call_id, "result")])   # after running turn.calls
 
 `tools` is a list of {name, description, input_schema}, exactly what the MCP servers advertise.
+
+`temperature` and `seed` pin the sampling so that the same input gives the same answer as far as the server
+allows. A provider that rejects one of them is asked again without it, and `sampling_ignored` says so.
 """
 import json
+import re
 from dataclasses import dataclass, field
 
 from llm import GEMINI_BASE_URL, LLAMACPP_BASE_URL, PROVIDERS
@@ -28,11 +32,18 @@ class Turn:
 
 class Chat:
     def __init__(self, provider: str, model: str, api_key: str, system: str, tools: list | None = None,
-                 base_url: str = "", max_tokens: int = 8192):
+                 base_url: str = "", max_tokens: int = 8192, temperature: float | None = None,
+                 seed: int | None = None):
         self.provider, self.model, self.system = provider, model or "local", system
         self.tools = list(tools or [])
         self.max_tokens = max_tokens
         self.tools_unavailable = False
+        self.sampling_ignored = False
+        self.sampling = {}
+        if temperature is not None:
+            self.sampling["temperature"] = temperature
+        if seed is not None and provider != "Claude":        # the Claude API has no seed
+            self.sampling["seed"] = seed
         self.messages = []
         if provider == "llama.cpp":
             from openai import OpenAI
@@ -62,12 +73,23 @@ class Chat:
     def _complete(self) -> Turn:
         return self._claude() if self.provider == "Claude" else self._openai()
 
+    def _create(self, create, **kwargs):
+        """One completion with the pinned sampling. Models that only accept their default sampling (some
+        reasoning models) reject the parameters: drop them, remember it, and ask again."""
+        try:
+            return create(**kwargs, **self.sampling)
+        except Exception as exc:
+            if not (self.sampling and re.search(r"temperature|seed|sampling", str(exc), re.IGNORECASE)):
+                raise
+            self.sampling, self.sampling_ignored = {}, True
+            return create(**kwargs)
+
     def _claude(self) -> Turn:
         kwargs = {}
         if self.tools:
             kwargs["tools"] = self.tools
-        resp = self.client.messages.create(model=self.model, max_tokens=self.max_tokens, system=self.system,
-                                           messages=self.messages, **kwargs)
+        resp = self._create(self.client.messages.create, model=self.model, max_tokens=self.max_tokens,
+                            system=self.system, messages=self.messages, **kwargs)
         self.messages.append({"role": "assistant", "content": resp.content})
         return Turn("".join(b.text for b in resp.content if b.type == "text"),
                     [Call(b.id, b.name, dict(b.input)) for b in resp.content if b.type == "tool_use"])
@@ -80,7 +102,7 @@ class Chat:
                 "name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
                 for t in self.tools]
         try:
-            resp = self.client.chat.completions.create(model=self.model, messages=messages, **kwargs)
+            resp = self._create(self.client.chat.completions.create, model=self.model, messages=messages, **kwargs)
         except Exception as exc:
             # Some local servers have no tool calling. The context already holds the pre-fetched MCP results,
             # so carry on without tools and say so in the result, rather than failing the whole run.
@@ -88,7 +110,7 @@ class Chat:
             if not (self.tools and first and "tool" in str(exc).lower()):
                 raise
             self.tools, self.tools_unavailable = [], True
-            resp = self.client.chat.completions.create(model=self.model, messages=messages)
+            resp = self._create(self.client.chat.completions.create, model=self.model, messages=messages)
         msg = resp.choices[0].message
         calls = []
         for tc in msg.tool_calls or []:
