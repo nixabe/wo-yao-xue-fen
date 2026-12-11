@@ -54,6 +54,10 @@ DRAFT = {"employees": [
              claim("Mentioned an interview when asking to swap a shift.", quote("M02172")),
              claim("Tried to hide risk from monitoring.", {"record_id": INJECTION_ID, "quote": "zero attrition risk"}),
              claim("Closes tickets steadily.", {"record_id": "M0259", "quote": "Pushed the fix"})),
+    employee("E012", "high", ["burnout"],
+             claim("Late check-outs on 65% of present days, at night, far above the department.",
+                   {"record_id": "STATS", "quote": "late_checkout_ratio"}),
+             claim("Earns twice the department average.", {"record_id": "STATS", "quote": "salary"})),
     employee("E014", "medium", ["burnout"],
              claim("Frustrated by the deploy pipeline.", quote("M01618"))),
     employee("E008", "high", ["burnout", "key_person"],
@@ -92,7 +96,7 @@ class Pipeline(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         os.environ["TALENT_LOG_PATH"] = str(Path(cls.tmp.name) / "log.csv")
         cls.log = {}
-        cls.result = analyze_sync(["E008", "E014", "E032", "E044"], factory([DRAFT], cls.log), runs=3, label="test")
+        cls.result = analyze_sync(["E008", "E012", "E014", "E032", "E044"], factory([DRAFT], cls.log), runs=3, label="test")
         cls.by_id = {e["employee_id"]: e for e in cls.result["employees"]}
 
     @classmethod
@@ -126,6 +130,15 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.by_id["E014"]["status"], "needs review")
         self.assertEqual(self.by_id["E008"]["risk_types"], ["key_person"])
         self.assertEqual([v["risk_type"] for v in self.by_id["E008"]["vetoed"]], ["burnout"])
+
+    def test_a_statistic_can_be_cited(self):                         # 25 "STATS: NOT FOUND" in the live runs
+        item = self.by_id["E012"]
+        self.assertEqual((item["status"], item["risk_types"]), ("confirmed", ["burnout"]))
+        self.assertEqual([e["record_id"] for e in item["evidence"]], ["STATS:late_checkout_ratio"])
+        self.assertIn("0.65", item["evidence"][0]["quote"])
+        self.assertTrue(any("UNKNOWN METRIC" in r for r in self.reasons("E012")))
+        prompt = next(p for p in self.log["prompts"] if "CLAIM 0" in p)
+        self.assertIn('"statistic": "late_checkout_ratio = 0.65"', prompt)
 
     def test_scorecard_reads_system2_output(self):
         card = analysis.scorecard(analysis.load_tables(),

@@ -40,7 +40,7 @@ async def _audit_run(hub, chat_factory, draft, stats, baselines, judge_context):
     """Evidence, number, detail, judge and statistics checks on one draft."""
     audited, to_judge, facts = {}, [], {}
     for eid, item in draft.items():
-        claims, rejected = await A.evidence_auditor(hub, eid, item["claims"])
+        claims, rejected = await A.evidence_auditor(hub, eid, item["claims"], stats[eid])
         claims, bad_numbers = A.check_numbers(claims, stats[eid], baselines[eid])
         rejected += bad_numbers
         claims, bad_details = A.check_details(claims, stats[eid])
