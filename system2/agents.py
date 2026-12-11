@@ -425,8 +425,8 @@ def _record_line(ev: dict) -> str:
     return json.dumps({k: v for k, v in out.items() if v}, ensure_ascii=False)
 
 
-def judge_prompt(items: list, facts: dict, context: dict) -> str:
-    """items: [(employee_id, claim)]. facts: {employee_id: statistics shown to the judge}.
+def judge_blocks(items: list, facts: dict, context: dict, numbered: bool = True) -> list:
+    """What a judge has to read. items: [(employee_id, claim)]. facts: {employee_id: statistics shown to the judge}.
     context: metric definitions and roles, so that "asked a peer", "in a direct message" or "after the 16th"
     can be checked instead of being rejected as not shown."""
     named = []                                  # everybody a claim or its records mention
@@ -446,7 +446,12 @@ def judge_prompt(items: list, facts: dict, context: dict) -> str:
                for eid in dict.fromkeys(e for e, _ in items)]
     for n, (eid, claim) in enumerate(items):
         records = "\n".join(map(_record_line, claim["evidence"]))
-        blocks.append(f"CLAIM {n} (about {eid}): {claim['text']}\nRECORDS:\n{records}")
+        blocks.append(f"CLAIM{f' {n}' if numbered else ''} (about {eid}): {claim['text']}\nRECORDS:\n{records}")
+    return blocks
+
+
+def judge_prompt(items: list, facts: dict, context: dict) -> str:
+    blocks = judge_blocks(items, facts, context)
     return (
         "Answer two questions for every claim.\n"
         "1. supported: is every factual detail of the sentence shown by its records, the statistics, the metric "

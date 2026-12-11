@@ -39,8 +39,13 @@ async def _analyst_run(hub, chat_factory, prompt, scope, seed):
     return turn.text, getattr(chat, "tools_unavailable", False), getattr(chat, "sampling_ignored", False)
 
 
-async def _judge(chat_factory, items, facts, judge_context, seed) -> list:
-    """Verdicts for [(employee_id, claim)], in batches. A batch whose reply cannot be read is asked once more."""
+async def _judge(chat_factory, items, facts, judge_context, seed, judge=None) -> list:
+    """Verdicts for [(employee_id, claim)], in batches. A batch whose reply cannot be read is asked once more.
+    `judge` is a decision model with .verdicts(items, facts, context) (system2.clef.ClefJudge); without one the
+    chat model judges."""
+    if judge is not None:
+        return await asyncio.to_thread(judge.verdicts, items, facts, judge_context)
+
     async def one(batch):
         prompt = A.judge_prompt(batch, facts, judge_context)
         verdicts = []
@@ -59,7 +64,7 @@ async def _judge(chat_factory, items, facts, judge_context, seed) -> list:
     return [v for batch in await asyncio.gather(*map(one, batches)) for v in batch]
 
 
-async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed) -> list:
+async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed, judge=None) -> list:
     """Audit all drafts together.
 
     Code checks run per draft. The judge then reads every distinct surviving sentence once, so the same sentence
@@ -84,7 +89,7 @@ async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context, see
             for claim in item["claims"]:
                 pool.setdefault((eid, claim["text"]), claim)
     to_judge = [(eid, claim) for (eid, _), claim in pool.items()]
-    verdicts = dict(zip(pool, await _judge(chat_factory, to_judge, facts, judge_context, seed))) if to_judge else {}
+    verdicts = dict(zip(pool, await _judge(chat_factory, to_judge, facts, judge_context, seed, judge))) if to_judge else {}
 
     survivors = set()                           # employees with at least one sentence left in any draft
     for run in audited:
@@ -133,7 +138,7 @@ async def _log_findings(hub, label, events, merged, failed_runs):
 
 
 async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis", log: bool = True,
-                  seed: int = A.BASE_SEED) -> dict:
+                  seed: int = A.BASE_SEED, judge=None) -> dict:
     started = time.time()
     ids = list(dict.fromkeys(ids))
     async with ToolHub() as hub:
@@ -161,7 +166,7 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
             drafts.append(draft)
         if not drafts:
             raise AnalysisFailed(f"No run returned a readable answer: {failed[0] if failed else 'no runs'}")
-        audited = await _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed)
+        audited = await _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed, judge)
 
         merged = A.consistency_checker(audited)
         if log:
@@ -177,6 +182,7 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
             "runs": len(audited),
             "failed_runs": failed,
             "tools_unavailable": tools_unavailable,
+            "judge": getattr(judge, "name", "same model as the Analyst"),
             "sampling": {"seed": seed, "analyst_temperature": A.ANALYST_TEMPERATURE,
                          "judge_temperature": A.JUDGE_TEMPERATURE, "ignored_by_model": sampling_ignored},
             "seconds": round(time.time() - started, 1),

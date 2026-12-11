@@ -1,6 +1,5 @@
 """
-Thin wrapper so the app can call OpenAI, Claude, Gemini or a self-hosted server (llama.cpp, Clef-Flash) with one
-function.
+Thin wrapper so the app can call OpenAI, Claude, Gemini or a self-hosted llama.cpp server with one function.
 System 1 on purpose: one prompt in, one answer out. No tools, no verification.
 """
 import os
@@ -11,21 +10,26 @@ PROVIDERS = {
     "Claude": ("claude-haiku-5-5", "ANTHROPIC_API_KEY"),
     "Gemini": ("gemini-2.5-flash", "GEMINI_API_KEY"),
     "llama.cpp": ("local", "LLAMACPP_API_KEY"),
-    "Clef-Flash": (os.environ.get("CLEF_MODEL", "clef-flash"), "CLEF_API_KEY"),
 }
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 # llama-server speaks the OpenAI chat API under /v1. The key is optional (only if started with --api-key).
 LLAMACPP_BASE_URL = os.environ.get("LLAMACPP_BASE_URL", "http://localhost:8080/v1")
-# Self-hosted, OpenAI-compatible servers: provider -> base URL. The address of a private server belongs in the
-# environment, not in the repository, so Clef-Flash has no default.
-SELF_HOSTED = {"llama.cpp": LLAMACPP_BASE_URL, "Clef-Flash": os.environ.get("CLEF_BASE_URL", "")}
+# Self-hosted, OpenAI-compatible chat servers: provider -> base URL.
+SELF_HOSTED = {"llama.cpp": LLAMACPP_BASE_URL}
+# Models that judge instead of writing (system2/clef.py). They are offered as the judge of System 2, not as a provider.
+JUDGES = ["Same model as the Analyst", "Clef-Flash"]
+CLEF_BASE_URL = os.environ.get("CLEF_BASE_URL", "")
+
+
+def default_judge() -> str:
+    return "Clef-Flash" if CLEF_BASE_URL else JUDGES[0]
 
 
 def self_hosted_url(provider: str, base_url: str = "") -> str:
     """The /v1 address of a self-hosted server. Accepts the address with or without the /v1 suffix."""
     url = (base_url or SELF_HOSTED[provider]).strip().rstrip("/")
     if not url:
-        raise ValueError(f"No server address for {provider}. Enter it in the sidebar or set CLEF_BASE_URL.")
+        raise ValueError(f"No server address for {provider}. Enter it in the sidebar.")
     return url if url.endswith("/v1") else url + "/v1"
 
 
