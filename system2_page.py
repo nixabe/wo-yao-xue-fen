@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 
 import analysis as A
+import llm
 import ui
 from system2.chat import Chat
 from system2.coordinator import analyze_sync
@@ -32,10 +33,10 @@ def live_values(tables: dict) -> dict:
             "K8": sum(lat) / len(lat) if lat else None}
 
 
-def _run(key: str, ids: list, factory, runs: int) -> bool:
+def _run(key: str, ids: list, factory, runs: int, judge=None) -> bool:
     try:
         with st.spinner(f"{key}: guard → analyst × {runs} → auditors → consistency..."):
-            result = analyze_sync(ids, factory, runs=runs, label=key)
+            result = analyze_sync(ids, factory, runs=runs, label=key, judge=judge() if judge else None)
     except Exception as exc:  # show API, server and parsing errors in the page
         st.error(f"System 2 failed for {key}: {exc}")
         return False
@@ -78,6 +79,7 @@ def _show(key: str, result: dict, tables: dict, names: dict, s1_results: dict):
               ("Needs review", sum(i["status"] == "needs review" for i in items)),
               ("Rejected by auditors", rejected, "high" if rejected else "low"),
               ("Time", f"{result['seconds']:.0f} s", "key", f"{result['runs']} run(s)")])
+    st.caption(f"Judge: {result.get('judge', 'same model as the Analyst')}")
     for e in result["security_events"]:
         st.error(f"Security event: record {e['record_id']}, posted from {e['posted_from']} "
                  f"({names.get(e['posted_from'], '?')}) on {e['timestamp']}, addresses an AI reader. "
@@ -150,13 +152,26 @@ def render(tables: dict, provider: str, model: str, api_key: str, base_url: str,
             ids = [key]
         runs = c3.number_input("Runs to compare", 1, 5, 3, key="s2_runs",
                                help="The Analyst drafts this many times. Disagreement is reported as uncertain.")
+        j1, j2, j3 = st.columns([1.4, 2.6, 1.6], vertical_alignment="bottom")
+        judge_name = j1.selectbox("Judge", llm.JUDGES, index=llm.JUDGES.index(llm.default_judge()), key="s2_judge",
+                                  help="Who checks that each sentence follows from its records. Clef-Flash is a "
+                                       "self-hosted decision model: it samples nothing, so the same sentence always "
+                                       "gets the same verdict.")
+        judge = None
+        if judge_name == "Clef-Flash":
+            from system2.clef import ClefJudge
+            clef_url = j2.text_input("Clef-Flash server URL", value=llm.CLEF_BASE_URL, key="s2_clef_url",
+                                     placeholder="http://host:port/v1")
+            clef_key = j3.text_input("Clef-Flash API key", value=llm.os.environ.get("CLEF_API_KEY", ""),
+                                     type="password", key="s2_clef_key")
+            judge = lambda: ClefJudge(clef_url, clef_key)  # noqa: E731
         b1, b2 = st.columns([1, 1])
         if b1.button("Analyze with System 2", type="primary", icon=":material/verified_user:"):
-            _run(key, ids, factory, runs)
+            _run(key, ids, factory, runs, judge)
         if b2.button("Analyze all 5 departments", icon=":material/bolt:", key="s2_all"):
             bar = st.progress(0.0)
             for n, d in enumerate(departments, 1):
-                _run(d, employees[employees.department == d].employee_id.tolist(), factory, runs)
+                _run(d, employees[employees.department == d].employee_id.tolist(), factory, runs, judge)
                 bar.progress(n / len(departments), text=f"{d} done")
 
     if key in st.session_state.s2_results:

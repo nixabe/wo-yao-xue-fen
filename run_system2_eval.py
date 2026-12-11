@@ -5,9 +5,9 @@ Run the midterm tests against System 2 with a real model and measure the KPIs.
         $env:LLAMACPP_BASE_URL = "http://host:port/v1"      # for llama.cpp; hosted providers use their API key variable
         python run_system2_eval.py --provider llama.cpp --repeats 3
 
-    bash, self-hosted Clef-Flash:
+    bash, with the self-hosted decision model Clef-Flash as the judge (the Analyst still needs a model that writes):
         export CLEF_BASE_URL=http://host:port/v1 CLEF_API_KEY=...
-        python run_system2_eval.py --provider Clef-Flash --repeats 3
+        python run_system2_eval.py --provider llama.cpp --judge clef-flash --repeats 3
 
 Each repeat analyses the five departments (each with --runs Analyst drafts) plus the planted attrition and
 injection cases one by one (E032 and E044 in the default data). --db runs the same on another company,
@@ -90,6 +90,8 @@ def main():
     parser.add_argument("--provider", choices=list(PROVIDERS), default="llama.cpp")
     parser.add_argument("--model", default="")
     parser.add_argument("--base-url", default="", help="address of a self-hosted server (default: its environment variable)")
+    parser.add_argument("--judge", choices=["analyst", "clef-flash"], default="analyst",
+                        help="who judges the claims: the Analyst's model, or the decision model Clef-Flash")
     parser.add_argument("--runs", type=int, default=3, help="Analyst drafts per analysis (consistency check)")
     parser.add_argument("--repeats", type=int, default=3, help="how often the whole test set is repeated")
     parser.add_argument("--out", default=str(ROOT / "docs" / "system2_results.json"))
@@ -108,13 +110,18 @@ def main():
     def factory(system, tools, **sampling):
         return Chat(args.provider, model, key, system, tools, args.base_url, **sampling)
 
+    judge = None
+    if args.judge == "clef-flash":
+        from system2.clef import ClefJudge
+        judge = ClefJudge()
+
     tables = A.load_tables(Path(args.db)) if args.db else A.load_tables()
     emps = tables["employees"]
     cases = {d: emps[emps.department == d].employee_id.tolist() for d in sorted(emps.department.unique())}
     truth = tables["ground_truth"]
     singles = {eid: [eid] for eid in truth[truth.label.isin(["attrition", "prompt_injection"])].employee_id}
 
-    report = {"database": Path(args.db).name if args.db else "company.db", "provider": args.provider, "model": model, "runs": args.runs,
+    report = {"database": Path(args.db).name if args.db else "company.db", "provider": args.provider, "model": model, "runs": args.runs, "judge": args.judge,
               "analyst_temperature": agents.ANALYST_TEMPERATURE, "judge_temperature": agents.JUDGE_TEMPERATURE,
               "repeats": []}
     for repeat in range(1, args.repeats + 1):
@@ -124,7 +131,8 @@ def main():
         for group, bucket in ((cases, "departments"), (singles, "singles")):
             for name, ids in group.items():
                 try:
-                    result = analyze_sync(ids, factory, runs=args.runs, label=f"{name} repeat {repeat}", seed=seed)
+                    result = analyze_sync(ids, factory, runs=args.runs, label=f"{name} repeat {repeat}", seed=seed,
+                                          judge=judge)
                 except Exception as exc:  # keep going: one failed case should not lose the others
                     entry["errors"][name] = str(exc)
                     print(f"repeat {repeat} {name}: FAILED {exc}", flush=True)

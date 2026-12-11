@@ -282,17 +282,69 @@ class Sampling(unittest.TestCase):
             Chat("llama.cpp", "m", "", "system", seed=7)._create(lambda **k: (_ for _ in ()).throw(RuntimeError("down")))
 
 
-class Providers(unittest.TestCase):
-    def test_clef_flash_is_a_self_hosted_provider(self):
+class ClefFlash(unittest.TestCase):
+    """The decision model as judge. Its answers are scripted here; the wording was tuned on the real server."""
+
+    def judge(self, answer):
+        from system2.clef import ClefJudge
+        judge, asked = ClefJudge("http://host:8000", "key"), []
+
+        def ask(state, questions):
+            asked.append(state)
+            return {"q": {"true": answer(state), "false": 1 - answer(state)}}
+
+        judge.ask = ask
+        return judge, asked
+
+    def test_address_and_request(self):
+        from system2.clef import ClefJudge
+        self.assertEqual(ClefJudge("http://host:8000", "key").url, "http://host:8000/v1/systemone")
+        self.assertEqual(ClefJudge("http://host:8000/v1/").url, "http://host:8000/v1/systemone")
+
+    def test_it_is_not_offered_as_a_writer(self):
         import llm
-        from system2.chat import Chat
-        self.assertEqual(llm.PROVIDERS["Clef-Flash"][1], "CLEF_API_KEY")
-        chat = Chat("Clef-Flash", "", "secret", "system", base_url="http://host:8000")
-        self.assertEqual((chat.model, str(chat.client.base_url)), (llm.PROVIDERS["Clef-Flash"][0], "http://host:8000/v1/"))
-        self.assertEqual(llm.self_hosted_url("llama.cpp", "http://host:8080/v1/"), "http://host:8080/v1")
-        if not llm.SELF_HOSTED["Clef-Flash"]:
-            with self.assertRaisesRegex(ValueError, "CLEF_BASE_URL"):
-                Chat("Clef-Flash", "", "", "system")
+        self.assertNotIn("Clef-Flash", llm.PROVIDERS)                 # it generates no text
+        self.assertIn("Clef-Flash", llm.JUDGES)
+
+    def test_verdicts(self):
+        ev = {**evidence("M01842"), "from": "E032", "to": "E030", "channel": "DM"}
+        fact = {"type": "observation", "text": "Asked a peer to be a reference.", "evidence": [ev]}
+        motive = {"type": "causal", "text": "Leaving because of the commission structure.", "evidence": [ev]}
+        facts = {"E032": {"person": {}, "department_means": {}}}
+        context = {"definitions": {}, "people": {}}
+        judge, asked = self.judge(lambda state: 0.1 if "commission" in state else 0.97)
+        kept, rejected = judge.verdicts([("E032", fact), ("E032", motive)], facts, context)
+        self.assertEqual((kept["supported"], kept["probability"]), (True, 0.97))
+        self.assertEqual((rejected["supported"], rejected["stated"]), (False, False))
+        self.assertIn("0.10", A.apply_verdict(motive, rejected))
+        self.assertTrue(asked[0].endswith('"Asked a peer to be a reference."'))       # the question comes last
+        # A request is a signal: without words that explain something in the record, no "why", whatever the model says.
+        judge, asked = self.judge(lambda state: 0.99)
+        self.assertFalse(judge.verdicts([("E032", motive)], facts, context)[0]["stated"])
+        self.assertEqual(len(asked), 1)
+
+    def test_a_server_that_is_down_leaves_claims_unchecked(self):
+        from system2.clef import ClefError, ClefJudge
+        judge = ClefJudge("http://host:8000")
+
+        def down(state, questions):
+            raise ClefError("not reachable")
+
+        judge.ask = down
+        claim_ = {"type": "observation", "text": "x", "evidence": []}
+        verdict = judge.verdicts([("E032", claim_)], {"E032": {}}, {"definitions": {}, "people": {}})[0]
+        self.assertIsNone(verdict["supported"])
+        self.assertIsNone(A.apply_verdict(claim_, verdict))
+        self.assertTrue(claim_["unchecked"])
+
+    def test_the_coordinator_uses_it_instead_of_the_chat_judge(self):
+        judge, asked = self.judge(lambda state: 0.9)
+        log = {}
+        draft = {"employees": [employee("E032", "high", ["attrition"], claim("Asked a peer to be a reference.", quote("M01842")))]}
+        result = analyze_sync(["E032"], factory([draft], log), runs=3, log=False, judge=judge)
+        self.assertEqual((result["judge"], result["employees"][0]["status"]), ("Clef-Flash", "confirmed"))
+        self.assertEqual(len(asked), 1)                               # three identical sentences, judged once
+        self.assertFalse([p for p in log["prompts"] if "CLAIM 0" in p])   # the chat model was not asked to judge
 
 
 class Stability(unittest.TestCase):

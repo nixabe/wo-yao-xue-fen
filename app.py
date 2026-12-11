@@ -83,8 +83,7 @@ with st.sidebar:
     model = st.text_input("Model", value=PROVIDERS[provider][0], key=f"model_{provider}")
     base_url = ""
     if provider in SELF_HOSTED:
-        base_url = st.text_input("Server URL", value=SELF_HOSTED[provider], key=f"base_url_{provider}",
-                                 placeholder="http://host:port/v1")
+        base_url = st.text_input("Server URL", value=SELF_HOSTED[provider], key=f"base_url_{provider}")
         api_key = st.text_input("API key (optional)", value=default_key(provider), type="password",
                                 key=f"key_{provider}")
     else:
