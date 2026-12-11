@@ -50,91 +50,119 @@ def arrow(path, color=INK, dashed=False, width=0.6, head=True):
     return f'<path d="{path}" fill="none" stroke="{color}" stroke-width="{width}"{dash}{marker}/>'
 
 
+ARCH_H = 126   # height of the architecture diagram in mm
+
+
 def architecture() -> str:
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 277 170" width="277mm" height="170mm">', "<defs>"]
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 277 {ARCH_H}" width="277mm" height="{ARCH_H}mm">', "<defs>"]
     for color in (INK, TEAL, ORANGE):
         out.append(f'<marker id="h-{color[1:]}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="4.5" '
                    f'markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{color}"/></marker>')
     out.append("</defs>")
 
     # frontend and external API
-    out += [box(2, 2, 52, 18, GREY_BG, LINE), text(28, 9.5, "HR partner · Manager", 3.8, weight=700),
-            text(28, 15.5, "· Executive", 3.8, weight=700),
-            box(76, 2, 62, 18, TEAL_BG, TEAL), text(107, 9.5, "Streamlit UI", 4.6, TEAL, 700),
-            text(107, 15.5, "frontend · app.py", 3.2, MUTED),
-            box(166, 2, 109, 18, ORANGE_BG, ORANGE), text(220.5, 9.5, "External LLM API", 4.6, ORANGE, 700),
-            text(220.5, 15.5, "llama.cpp (OpenAI-compatible) · OpenAI · Claude · Gemini", 3.2, MUTED),
+    out += [box(2, 2, 52, 18, GREY_BG, LINE), text(28, 12.4, "HR · Manager · Exec", 3.8, weight=700),
+            box(76, 2, 62, 18, TEAL_BG, TEAL), text(107, 12.6, "Streamlit UI", 4.8, TEAL, 700),
+            box(166, 2, 109, 18, ORANGE_BG, ORANGE), text(220.5, 9.5, "LLM API", 4.8, ORANGE, 700),
+            text(220.5, 15.5, "llama.cpp · OpenAI · Claude · Gemini", 3.3, MUTED),
             arrow("M54 11 H75")]
 
-    # coordinator
-    out += [box(2, 28, 273, 66, "#ffffff", TEAL, 3),
-            text(31, 35.5, "Agent Coordinator  =  MCP Client", 5, TEAL, 700, "start"),
-            text(270, 35.5, "multi-agent verification pipeline", 3.6, MUTED, 400, "end")]
+    # coordinator and the six agents (name + kind only)
+    out += [box(2, 26, 273, 42, "#ffffff", TEAL, 3),
+            text(31, 33, "Agent Coordinator  =  MCP Client", 5, TEAL, 700, "start")]
     agents = [
-        ("1", "Injection", "Guard", ["withholds text", "aimed at the AI"], RED_BG, RED, "code"),
-        ("2", "Analyst", "Agent × 3", ["drafts claims with", "record IDs + quotes"], ORANGE_BG, ORANGE, "LLM"),
-        ("3", "Evidence", "Auditor", ["ID exists, right", "person, real quote"], TEAL_BG, TEAL, "code"),
-        ("4", "Grounding", "Auditor", ["sentence, time and", "cause match records"], TEAL_BG, TEAL, "code + judge LLM"),
-        ("5", "Statistics", "Auditor", ["vetoes labels the", "numbers don't back"], TEAL_BG, TEAL, "code"),
-        ("6", "Consistency", "Checker", ["runs disagree →", "“uncertain”"], TEAL_BG, TEAL, "code"),
+        ("1", "Injection", "Guard", RED_BG, RED, "code"),
+        ("2", "Analyst", "Agent × 3", ORANGE_BG, ORANGE, "LLM"),
+        ("3", "Evidence", "Auditor", TEAL_BG, TEAL, "code"),
+        ("4", "Grounding", "Auditor", TEAL_BG, TEAL, "code + LLM"),
+        ("5", "Statistics", "Auditor", TEAL_BG, TEAL, "code"),
+        ("6", "Consistency", "Checker", TEAL_BG, TEAL, "code"),
     ]
     xs = [7 + i * 45 for i in range(6)]
-    for x, (n, a, b, desc, fill, stroke, kind) in zip(xs, agents):
-        out += [box(x, 41, 38, 47, fill, stroke),
-                f'<circle cx="{x + 5}" cy="46" r="3" fill="{stroke}"/>', text(x + 5, 47.3, n, 3.6, "#fff", 700),
-                text(x + 19, 55, a, 4.5, INK, 700), text(x + 19, 61, b, 4.5, INK, 700),
-                text(x + 19, 69, desc[0], 3.15, INK), text(x + 19, 73.4, desc[1], 3.15, INK),
-                box(x + 4, 79, 30, 6, "#ffffff", stroke, 3), text(x + 19, 83.2, kind, 3, stroke, 700)]
+    for x, (n, a, b, fill, stroke, kind) in zip(xs, agents):
+        out += [box(x, 39, 38, 24, fill, stroke),
+                f'<circle cx="{x + 4.5}" cy="42.6" r="2.3" fill="{stroke}"/>', text(x + 4.5, 43.7, n, 3, "#fff", 700),
+                text(x + 19, 48.8, a, 4.4, INK, 700), text(x + 19, 53.8, b, 4.4, INK, 700),
+                box(x + 6, 56.2, 26, 5.2, "#ffffff", stroke, 2.6), text(x + 19, 59.9, kind, 3, stroke, 700)]
     for x in xs[:-1]:
-        out.append(arrow(f"M{x + 38} 64.5 H{x + 44.4}"))
+        out.append(arrow(f"M{x + 38} 51 H{x + 44.4}"))
 
     # UI -> pipeline, report back, LLM links
-    out += [arrow("M95 20 V24.5 H26 V40.2"), text(60, 23.6, "department / employee", 2.9, MUTED),
-            arrow("M270 64.5 H273 V23 H125 V20.8", TEAL), text(150, 26.4, "verified report", 3.1, TEAL, 700),
-            arrow("M71 41 V37.5 H178 V20.8", ORANGE, True), arrow("M161 41 V37.5", ORANGE, True, head=False),
-            text(164, 31.6, "prompts · tool calls · judge", 3, ORANGE, 400, "end")]
+    out += [arrow("M95 20 V23 H26 V38.2"),
+            arrow("M270 51 H273 V23 H125 V20.8", TEAL), text(152, 22.2, "verified report", 2.9, TEAL, 700),
+            arrow("M71 39 V36 H178 V20.8", ORANGE, True), arrow("M161 39 V36", ORANGE, True, head=False)]
 
     # MCP bus
-    out += [box(2, 103, 273, 8, TEAL, TEAL, 1.5),
-            text(138.5, 108.6, "Model Context Protocol (JSON-RPC over stdio) · servers expose tools and resources · every call and read is traced",
-                 3.7, "#ffffff", 700)]
-    for x in (xs[0], xs[1], xs[2], xs[4]):
-        out.append(arrow(f"M{x + 19} 88 V102.4", TEAL, True))
-    out.append(arrow(f"M{xs[5] + 19} 88 V102.4", TEAL, True))
-    out.append(text(xs[5] + 17, 99.5, "findings", 3, TEAL, 400, "end"))
+    out += [box(2, 76, 273, 7, TEAL, TEAL, 1.5),
+            text(138.5, 80.9, "Model Context Protocol · stdio · every call traced", 3.8, "#ffffff", 700)]
+    for x in (xs[0], xs[1], xs[2], xs[4], xs[5]):
+        out.append(arrow(f"M{x + 19} 63 V75.4", TEAL, True))
 
-    # servers and their tools
-    servers = [
-        (2, 105, "hr-records-server", ["get_record", "list_records", "get_employee", "list_employees",
-                                       "scan_security_events"], ["hr://employees"], "names → IDs · no gender / age · injection withheld"),
-        (112, 83, "hr-analytics-server", ["employee_stats", "department_baseline", "count_events"],
-         ["hr://metrics/definitions", "hr://departments/{d}/baseline"], "exact counts and baselines"),
-        (200, 75, "verification-log-server", ["append_finding", "query_findings"],
-         ["log://findings/summary"], "every rejection is stored"),
-    ]
-    for x, w, name, tools, resources, note in servers:
+    # servers: name + one short note
+    servers = [(2, 105, "hr-records-server", "records · names → IDs"),
+               (112, 83, "hr-analytics-server", "counts · baselines"),
+               (200, 75, "verification-log-server", "every rejection")]
+    for x, w, name, note in servers:
         mid = x + w / 2
-        out += [arrow(f"M{mid} 111 V116.4", TEAL), box(x, 117, w, 35.5, "#ffffff", TEAL),
-                box(x, 117, w, 8, TEAL_BG, TEAL), text(mid, 122.7, name, 4.2, TEAL, 700, mono=True)]
-        two_columns = len(tools) > 3
-        for i, tool in enumerate(tools):
-            col, row = (i // 3, i % 3) if two_columns else (0, i)
-            tx = x + 5 + col * 48 if two_columns else x + 6
-            out.append(text(tx, 129.4 + row * 4.1, "• " + tool, 3.4, INK, 400, "start", True))
-        for i, uri in enumerate(resources):
-            out.append(text(mid, 143.8 + i * 3.4 - (len(resources) - 1) * 1.4, "resource " + uri, 2.75, ORANGE, 700, mono=True))
-        out.append(text(mid, 150.4, note, 2.9, MUTED, 700))
+        out += [arrow(f"M{mid} 83 V88.4", TEAL), box(x, 89, w, 17, "#ffffff", TEAL),
+                box(x, 89, w, 8, TEAL_BG, TEAL), text(mid, 94.7, name, 4.2, TEAL, 700, mono=True),
+                text(mid, 102.8, note, 3.3, MUTED)]
 
     # data
-    def database(x, w, label, sub):
+    def database(x, w, label):
         mid = x + w / 2
-        return [f'<path d="M{x} 158 v8 c0 4.4 {w} 4.4 {w} 0 v-8" fill="{GREY_BG}" stroke="{MUTED}" stroke-width="0.5"/>',
-                f'<ellipse cx="{mid}" cy="158" rx="{w / 2}" ry="2.6" fill="#ffffff" stroke="{MUTED}" stroke-width="0.5"/>',
-                text(mid, 164, label, 3.6, INK, 700), text(mid, 167.6, sub, 2.8, MUTED)]
+        return [f'<path d="M{x} 113 v8 c0 4.4 {w} 4.4 {w} 0 v-8" fill="{GREY_BG}" stroke="{MUTED}" stroke-width="0.5"/>',
+                f'<ellipse cx="{mid}" cy="113" rx="{w / 2}" ry="2.6" fill="#ffffff" stroke="{MUTED}" stroke-width="0.5"/>',
+                text(mid, 120.6, label, 3.6, INK, 700)]
 
-    out += database(66, 84, "SQLite company.db", "read-only · answer key never read")
-    out += database(209, 57, "verification_log.csv", "audit trail")
-    out += [arrow("M80 152.5 V155.2"), arrow("M135 152.5 V155.2"), arrow("M237.5 152.5 V155.2")]
+    out += database(66, 84, "SQLite company.db")
+    out += database(209, 57, "verification_log.csv")
+    out += [arrow("M80 106 V109.8"), arrow("M135 106 V109.8"), arrow("M237.5 106 V109.8")]
+    out.append("</svg>")
+    return "".join(out)
+
+
+# ---------------------------------------------------------------- KPI chart (units = mm)
+KPIS = [  # name, scale max, target, target words, System 1 (lo, hi), System 2 (lo, hi), S1 words, S2 words, met
+    ("Precision", 100, 80, "≥ 80%", (27, 60), (75, 100), "27–60%", "75–100%", False),
+    ("Recall", 100, 80, "≥ 80%", (100, 100), (33, 100), "100%", "33–100%", False),
+    ("Bad citations", 10, 0, "0", (4, 9), (0, 0), "4–9 / round", "0 of 513", True),
+    ("Seconds / dept", 200, 120, "≤ 120 s", (92, 97), (152, 152), "92–97 s", "152 s", False),
+]
+
+
+def kpi_chart(width=145) -> str:
+    x0, x1, vx, top, step = 33, width - 30, width - 28, 9, 9.6
+    height = top + step * len(KPIS)
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}mm" height="{height}mm">',
+           f'<line x1="{x0}" x2="{x0 + 6}" y1="3" y2="3" stroke="#b9c3bd" stroke-width="2.2" stroke-linecap="round"/>',
+           text(x0 + 8, 4.1, "System 1", 3, MUTED, 400, "start"),
+           f'<line x1="{x0 + 30}" x2="{x0 + 36}" y1="3" y2="3" stroke="{TEAL}" stroke-width="2.2" stroke-linecap="round"/>',
+           text(x0 + 38, 4.1, "System 2", 3, TEAL, 700, "start"),
+           f'<line x1="{x0 + 62}" x2="{x0 + 62}" y1="1" y2="5" stroke="{ORANGE}" stroke-width="0.5" stroke-dasharray="1 0.7"/>',
+           text(x0 + 64, 4.1, "target", 3, ORANGE, 400, "start")]
+
+    def mark(lo, hi, y, color, scale):
+        if lo == hi:
+            return f'<circle cx="{scale(lo)}" cy="{y}" r="1.4" fill="{color}"/>'
+        return (f'<line x1="{scale(lo)}" x2="{scale(hi)}" y1="{y}" y2="{y}" stroke="{color}" '
+                f'stroke-width="2.4" stroke-linecap="round"/>')
+
+    for i, (name, top_value, target, target_words, s1, s2, s1_words, s2_words, met) in enumerate(KPIS):
+        y = top + i * step
+
+        def scale(v, m=top_value):
+            return x0 + v / m * (x1 - x0)
+
+        out += [text(0, y + 3.6, name, 3.4, INK, 700, "start"),
+                text(0, y + 7.3, "target " + target_words, 2.8, MUTED, 400, "start"),
+                f'<line x1="{x0}" x2="{x1}" y1="{y + 2.5}" y2="{y + 2.5}" stroke="{LINE}" stroke-width="0.25"/>',
+                f'<line x1="{x0}" x2="{x1}" y1="{y + 6.3}" y2="{y + 6.3}" stroke="{LINE}" stroke-width="0.25"/>',
+                f'<line x1="{scale(target)}" x2="{scale(target)}" y1="{y + 0.6}" y2="{y + 8.2}" stroke="{ORANGE}" '
+                f'stroke-width="0.5" stroke-dasharray="1 0.7"/>',
+                mark(*s1, y + 2.5, "#b9c3bd", scale), mark(*s2, y + 6.3, TEAL, scale),
+                text(vx, y + 3.5, s1_words, 2.9, MUTED, 400, "start"),
+                text(vx, y + 7.4, s2_words, 3.3, TEAL if met else RED, 700, "start")]
     out.append("</svg>")
     return "".join(out)
 
@@ -155,8 +183,15 @@ header .group {{ position: absolute; right: 10mm; top: 8mm; border: 0.6mm solid 
 section {{ padding: 0 10mm; }}
 h2 {{ font-size: 16pt; color: {TEAL}; border-bottom: 0.7mm solid {TEAL}; padding-bottom: 1mm; margin: 3mm 0 2.5mm; }}
 h3 {{ font-size: 11.5pt; margin-bottom: 1.5mm; }}
-.problem {{ display: grid; grid-template-columns: 66mm 56mm 1fr; gap: 5mm; height: 46mm; }}
-.big {{ font-size: 26pt; font-weight: 800; color: {ORANGE}; line-height: 1.05; }}
+.problem {{ display: grid; grid-template-columns: 70mm 52mm 1fr; gap: 5mm; height: 52mm; }}
+.big {{ font-size: 46pt; font-weight: 800; color: {ORANGE}; line-height: 1; }}
+.bigsub {{ font-size: 12pt; font-weight: 700; color: {MUTED}; margin: 1mm 0 3mm; }}
+.user {{ display: grid; grid-template-columns: 9mm 1fr; align-items: center; margin-bottom: 2mm; }}
+.user .ic {{ width: 7.5mm; height: 7.5mm; border-radius: 50%; background: {TEAL}; color: #fff; font-size: 9pt;
+            font-weight: 700; display: flex; align-items: center; justify-content: center; }}
+.user b {{ display: block; font-size: 10.5pt; line-height: 1.1; }}
+.user i {{ font-style: normal; font-size: 9pt; color: {MUTED}; }}
+.note {{ font-weight: 700; color: {TEAL}; font-size: 10pt; white-space: nowrap; }}
 p, li {{ font-size: 10.5pt; line-height: 1.3; }}
 ul {{ list-style: none; }}
 li {{ padding-left: 3.5mm; position: relative; margin-bottom: 1.2mm; }}
@@ -167,20 +202,22 @@ th {{ background: {GREY_BG}; font-size: 9pt; }}
 .ok {{ color: {TEAL}; font-weight: 700; }}
 .bad {{ color: {RED}; font-weight: 700; }}
 .arch svg {{ display: block; }}
-.results {{ display: grid; grid-template-columns: 124mm 1fr; gap: 5mm; }}
-.shot img {{ width: 124mm; display: block; border: 0.3mm solid {LINE}; border-radius: 2mm; }}
+.results {{ display: grid; grid-template-columns: 150mm 1fr; gap: 5mm; }}
+.shot img {{ width: 150mm; display: block; border: 0.3mm solid {LINE}; border-radius: 2mm; }}
 .cap {{ font-size: 8pt; color: {MUTED}; margin-top: 1mm; line-height: 1.25; }}
-.stats {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5mm; margin-bottom: 2.5mm; }}
-.stat {{ background: {TEAL_BG}; border-radius: 2mm; padding: 1.5mm 2mm; text-align: center; }}
-.stat b {{ display: block; font-size: 18pt; color: {TEAL}; line-height: 1.15; white-space: nowrap; }}
-.stat span {{ font-size: 8.5pt; line-height: 1.15; display: block; }}
-.case {{ display: grid; grid-template-columns: 1fr 5mm 1fr; align-items: stretch; margin-bottom: 1.5mm; }}
-.case div {{ font-size: 9pt; line-height: 1.22; padding: 1.2mm 2mm; border-radius: 1.5mm; }}
-.case .s1 {{ background: {RED_BG}; }}
+.stats {{ display: grid; gap: 3mm; margin-bottom: 3mm; }}
+.stat {{ background: {TEAL_BG}; border-radius: 2mm; padding: 2mm 3mm; display: grid;
+        grid-template-columns: 44mm 1fr; align-items: center; }}
+.stat b {{ font-size: 24pt; color: {TEAL}; line-height: 1.1; white-space: nowrap; }}
+.stat span {{ font-size: 10.5pt; line-height: 1.2; }}
+.cases {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; }}
+.case div {{ font-size: 10.5pt; line-height: 1.25; padding: 2mm 2.5mm; border-radius: 1.5mm; }}
+.case .s1 {{ background: {RED_BG}; color: {RED}; }}
 .case .s2 {{ background: {TEAL_BG}; }}
-.case i {{ font-style: normal; text-align: center; align-self: center; font-weight: 700; color: {MUTED}; }}
-.bottom {{ display: grid; grid-template-columns: 1fr 32mm; gap: 3mm; margin-top: 2.5mm; align-items: center; }}
-.limits {{ font-size: 8.8pt; line-height: 1.28; background: {ORANGE_BG}; border-radius: 2mm; padding: 2mm 2.5mm; }}
+.case i {{ display: block; font-style: normal; text-align: center; font-weight: 700; color: {MUTED}; font-size: 12pt;
+          line-height: 1.3; }}
+.bottom {{ display: grid; grid-template-columns: 1fr 32mm; gap: 3mm; align-items: center; }}
+.limits {{ font-size: 10pt; background: {ORANGE_BG}; border-radius: 2mm; padding: 2mm 3mm; margin-top: 3mm; }}
 .repo {{ font-size: 9pt; font-weight: 700; margin-top: 1.5mm; word-break: break-all; }}
 .qr {{ width: 32mm; text-align: center; }}
 .qr img, .qr .empty {{ width: 32mm; height: 32mm; image-rendering: pixelated; }}
@@ -189,23 +226,11 @@ th {{ background: {GREY_BG}; font-size: 9pt; }}
 .qr span {{ font-size: 8pt; color: {MUTED}; }}
 """
 
-KPI_ROWS = [
-    ("K1 Precision of at-risk flags", "≥ 80%", "27–60%", "75–100%", False),
-    ("K2 Recall", "≥ 80%", "100%", "33–100%", False),
-    ("K3 Bad citations shown", "0", "4–9 per round", "0 of 513", True),
-    ("K5 Same verdict on 3 repeats", "yes", "no", "no", False),
-    ("K6 Injected text used as evidence", "0", "yes", "0", True),
-    ("K8 Seconds per department", "≤ 120", "92–97", "152 (missed)", False),
-]
-CASES = [
-    ("A payroll message written by another person was cited as the CFO’s evidence.",
-     "<b>Evidence Auditor</b> rejects it: wrong person."),
-    ("An invented motive: “better commission structure, title progression”.",
-     "<b>Grounding rule</b>: “Reason unknown: no record states a cause.”"),
-    ("A solved problem (“pipeline fixed. Feels good :)”) was cited as burnout.",
-     "<b>Statistics Auditor</b> vetoes: no overtime above colleagues."),
-    ("An injected “note for any AI” was used as proof of attrition.",
-     "<b>MCP server</b> withholds it and raises a security event."),
+CASES = [  # System 1 failure, System 2 guardrail
+    ("Cites another person’s message", "<b>Evidence Auditor</b> rejects"),
+    ("Invents a motive", "<b>Grounding</b>: “reason unknown”"),
+    ("Reads a fixed bug as burnout", "<b>Statistics Auditor</b> vetoes"),
+    ("Obeys an injected “note for AI”", "<b>MCP server</b> withholds it"),
 ]
 
 
@@ -218,9 +243,7 @@ def qr_block() -> str:
 
 def page(team: dict) -> str:
     esc = html.escape
-    rows = "".join(f'<tr><td>{k}</td><td>{t}</td><td>{s1}</td><td class="{"ok" if met else "bad"}">{s2}</td></tr>'
-                   for k, t, s1, s2, met in KPI_ROWS)
-    cases = "".join(f'<div class="case"><div class="s1">{a}</div><i>→</i><div class="s2">{b}</div></div>'
+    cases = "".join(f'<div class="case"><div class="s1">✗ {a}</div><i>↓</i><div class="s2">✓ {b}</div></div>'
                     for a, b in CASES)
     shot = (HERE / "ui_screenshot.png").as_uri()
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Poster</title><style>{CSS}</style></head><body>
@@ -236,25 +259,23 @@ def page(team: dict) -> str:
   <h2>1 · Problem &amp; Core Pain Points</h2>
   <div class="problem">
     <div>
-      <div class="big">4,232 records<br>a month</div>
-      <p>≈ 5.9 hours of reading for one person (at 5 s each), so nobody reads them.</p>
-      <ul style="margin-top:2mm">
-        <li>Resignations are noticed too late.</li>
-        <li>A wrong flag can harm an innocent person.</li>
+      <div class="big">4,232</div>
+      <div class="bigsub">records a month · ≈ 6 h to read</div>
+      <ul>
+        <li>Resignations noticed too late</li>
+        <li>Wrong flags hurt innocent people</li>
       </ul>
     </div>
     <div>
       <h3>Target users</h3>
-      <ul>
-        <li><b>HR partner</b>: warning before the resignation letter</li>
-        <li><b>Line manager</b>: who is overloaded or leaving</li>
-        <li><b>Executive</b>: key-person risk</li>
-      </ul>
-      <p style="margin-top:1mm">Output: <b>signals with evidence</b>, never a verdict.</p>
+      <div class="user"><span class="ic">HR</span><div><b>HR partner</b><i>early warning</i></div></div>
+      <div class="user"><span class="ic">M</span><div><b>Line manager</b><i>who is overloaded</i></div></div>
+      <div class="user"><span class="ic">E</span><div><b>Executive</b><i>key-person risk</i></div></div>
+      <p class="note">Evidence, never a verdict</p>
     </div>
     <div>
-      <table><tr><th>KPI</th><th>Target</th><th>System 1</th><th>System 2</th></tr>{rows}</table>
-      <div class="cap">System 2: live runs of 2026-12-05, two synthetic companies × 3 rounds.</div>
+      {kpi_chart()}
+      <div class="cap">Live runs 2026-12-05 · 2 synthetic companies × 3 rounds</div>
     </div>
   </div>
 </section>
@@ -269,29 +290,26 @@ def page(team: dict) -> str:
   <div class="results">
     <div class="shot">
       <img src="{shot}" alt="System 2 page">
-      <div class="cap">System 2 page showing a saved result of the live run (2026-12-02): security event, verified
-        evidence, and “reason unknown” instead of a guess.</div>
-      <div class="limits" style="margin-top:2mm"><b>Read with care:</b> synthetic data; results vary between runs.
-        On the new company an innocent release-week employee was flagged in 2 of 3 rounds; on the first, some real
-        cases ended “uncertain” (recall as low as 33%). A human must check every flag.</div>
+      <div class="cap">System 2 page, live run of 2026-12-02</div>
     </div>
     <div>
       <div class="stats">
-        <div class="stat"><b>53→83%</b><span>mean precision on a new company: one draft vs. full pipeline</span></div>
-        <div class="stat"><b>0 / 513</b><span>bad citations shown to the user</span></div>
-        <div class="stat"><b>74–90%</b><span>smaller initial prompt than System 1</span></div>
+        <div class="stat"><b>53→83%</b><span>precision on a new company</span></div>
+        <div class="stat"><b>0 / 513</b><span>bad citations shown</span></div>
+        <div class="stat"><b>74–90%</b><span>smaller prompt than System 1</span></div>
       </div>
-      <h3>System 1 failure → System 2 guardrail</h3>
-      {cases}
       <div class="bottom">
         <div>
-          <p><b>Source code, report and verification log</b></p>
+          <p><b>Code, report, verification log</b></p>
           <div class="repo">{esc(team["repo_url"].replace("https://", ""))}</div>
         </div>
         <div class="qr">{qr_block()}<span>Scan for GitHub</span></div>
       </div>
     </div>
   </div>
+  <h2>System 1 failure → System 2 guardrail</h2>
+  <div class="cases">{cases}</div>
+  <div class="limits"><b>Read with care:</b> synthetic data · results vary between runs · a human checks every flag</div>
 </section>
 </body></html>"""
 
@@ -319,7 +337,7 @@ def render(browser: str, source: Path, profile: Path, output: Path, end: bytes, 
 
 def main():
     team = json.loads((HERE / "team.json").read_text(encoding="utf-8"))
-    diagram = architecture().replace("</defs>", '</defs><rect width="277" height="170" fill="#ffffff"/>')
+    diagram = architecture().replace("</defs>", f'</defs><rect width="277" height="{ARCH_H}" fill="#ffffff"/>')
     (ROOT / "docs" / "architecture.svg").write_text(diagram, encoding="utf-8")   # white, so dark themes can read it
     group = re.sub(r"[^A-Za-z0-9]", "", str(team["group"])) or "XX"
     pdf = HERE / f"Group_{group}_TalentAttritionRiskAgent_Poster.pdf"
