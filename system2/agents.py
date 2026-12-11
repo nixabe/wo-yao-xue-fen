@@ -9,6 +9,10 @@ The agents of System 2.
     Statistics Auditor-> vetoes risk labels the numbers do not support
     Consistency       -> compares N runs and says "uncertain" when they disagree
 
+A risk label stands when the Analyst voted for it in that run, the statistics support it, and at least one
+sentence about the person survived the auditors in any run. Wording differs from run to run, so evidence is
+pooled; votes are not.
+
 Auditors can only remove or downgrade what the Analyst said. They never add a risk label.
 """
 import json
@@ -30,6 +34,7 @@ MAX_EXAMPLES = 3
 MAX_TOOL_ROUNDS = 6
 MAX_TOOL_RESULT_CHARS = 6000
 MIN_QUOTE_CHARS = 8
+JUDGE_BATCH = 40                # claims per judge call: a longer reply is more likely to be cut off or garbled
 ANALYST_TOOLS = ("get_record", "list_records", "employee_stats", "count_events")   # least privilege: read only
 
 # Statistics Auditor thresholds. Chosen on the synthetic company: validate them before real use.
@@ -397,7 +402,7 @@ def check_details(claims: list, stats: dict) -> tuple:
     return kept, rejected
 
 
-# ---- the judge: one call per draft, every surviving claim
+# ---- the judge: every distinct surviving claim of all drafts, read once
 def _when(timestamp: str) -> str:
     return f"{date.fromisoformat(timestamp[:10]):%a} {timestamp}"
 
