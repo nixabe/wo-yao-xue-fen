@@ -32,7 +32,12 @@ The data is a **synthetic** company with six planted cases (`generate_data.py`, 
 System 2 was measured on 2026-12-05 with a self-hosted OpenAI-compatible model on two synthetic companies, three
 rounds each (System 1 on the first one only). People it missed were still listed as "uncertain".
 
-**Read with care:** results vary between runs. On the company the rules had never seen, an innocent employee who worked
+**After the stability changes (2026-12-11):** the same saved drafts, audited again with the current rules, give
+100% precision and 100% recall in all 12 rounds, and everybody flagged is flagged in every round (before: 33–75% of
+them). This is a replay of drafts the rules were changed on, **not a new live run**; see
+[the verification log](VERIFICATION_LOG.md#stability-changes-2026-12-11-replay-not-yet-a-live-run).
+
+**Read with care:** the table above is the live run of 2026-12-05, where results varied between runs. On the company the rules had never seen, an innocent employee who worked
 late for one release was flagged in 2 of 3 rounds; on the first company, some real cases ended as "uncertain". The
 auditor thresholds were chosen on the first company. Details:
 [verification log](VERIFICATION_LOG.md#third-live-run-2026-12-05-giving-the-judge-what-it-lacked), [final report](docs/final_report.md).
@@ -57,14 +62,17 @@ stdio, discovers their tools and resources, and traces every call and read.
 | # | Agent | Type | Job |
 | --- | --- | --- | --- |
 | 1 | Injection Guard | code | Withholds text addressed to the AI and raises a security event |
-| 2 | Analyst × 3 | LLM | Drafts claims with record IDs and quotes; may call 4 read-only tools |
-| 3 | Evidence Auditor | code | The record exists, is about this person, and contains the quote |
-| 4 | Grounding Auditor | code + judge LLM | Numbers, times, dates and each sentence must follow from the records; a cause must be written down, otherwise "reason unknown" |
-| 5 | Statistics Auditor | code | Vetoes risk labels the numbers do not support (it never adds one) |
+| 2 | Analyst × 3 | LLM | Drafts claims with record IDs and quotes; may call 4 read-only tools; one fixed seed per draft |
+| 3 | Evidence Auditor | code | The record exists, is about this person, and contains the quote; a cited statistic must exist |
+| 4 | Grounding Auditor | code + judge (the Analyst's model, or the decision model Clef-Flash) | Numbers, times, dates and each sentence must follow from the records; a cause must be written down, otherwise "reason unknown" |
+| 5 | Statistics Auditor | code | Vetoes risk labels the numbers do not support, including overtime that falls in a single week (it never adds one) |
 | 6 | Consistency Checker | code | Runs that disagree are reported as "uncertain" |
 
-External services: only the LLM API (llama.cpp-compatible server, OpenAI, Claude or Gemini). The database is a
-local SQLite file.
+A risk label stands when the Analyst voted for it in that draft, the statistics support it, and at least one sentence
+about the person survived the auditors in **any** draft. The judge reads each distinct sentence once.
+
+External services: only the LLM API (a self-hosted llama.cpp server, OpenAI, Claude or Gemini) and, as an optional
+judge, a self-hosted Clef-Flash server. The database is a local SQLite file.
 
 ## Install and run
 
@@ -92,12 +100,22 @@ llama-server -m your-model.gguf -c 32768 --jinja --port 8080
 
 If the server refuses tool calls, System 2 still runs with pre-fetched MCP results and says so.
 
+**Clef-Flash as the judge:** Clef-Flash is a self-hosted *decision* model. It writes no text, so it cannot be the
+Analyst, but it answers "do the records show this sentence?" with a probability and samples nothing: the same
+sentence always gets the same verdict. Set the address and key, then choose it under **Judge** on the System 2 page.
+
+```bash
+export CLEF_BASE_URL=http://host:port/v1 CLEF_API_KEY=your-key
+python run_system2_eval.py --provider llama.cpp --judge clef-flash
+```
+
 ### Without any model or key
 
 ```bash
 python -m unittest discover -s tests    # real MCP servers over stdio, scripted model that reproduces the failures
 python replay_audit.py                  # runs the auditors on the saved System 1 outputs
 python holdout_eval.py                  # Statistics Auditor on 90 new synthetic companies
+python replay_drafts.py --judge none    # current auditors on the saved live drafts (drop --judge none to use Clef-Flash)
 ```
 
 ### MCP servers on their own
@@ -127,7 +145,7 @@ python run_system2_eval.py --db holdout.db --out docs/system2_holdout_live.json
 | --- | --- |
 | `app.py`, `system2_page.py`, `ui.py` | Streamlit interface |
 | `mcp_servers/` | The three MCP servers |
-| `system2/` | MCP client, coordinator, agents, tool-calling chat |
+| `system2/` | MCP client, coordinator, agents, tool-calling chat, Clef-Flash judge |
 | `analysis.py`, `llm.py` | System 1 and shared scoring |
 | `tests/` | Automated tests |
 | `docs/` | [Architecture diagram](docs/architecture.svg), [final report](docs/final_report.md), raw results, midterm logs |
@@ -135,7 +153,9 @@ python run_system2_eval.py --db holdout.db --out docs/system2_holdout_live.json
 
 ## Limitations
 
-- Event order and "does this follow?" rest on an LLM judge that is sometimes too strict and sometimes misses errors.
+- Event order and "does this follow?" rest on a judge model that is sometimes too strict and sometimes misses errors.
+  Clef-Flash is repeatable, not infallible: in a small test it accepted a wrong comparison with the department mean.
+- The stability changes are measured on saved drafts only. A live run on a company no rule has seen is still missing.
 - A reworded injection can get past the pattern guard.
 - Synthetic data only. Innocent look-alikes (family leave, release week) pass the Statistics Auditor.
 - Latency is above target.
