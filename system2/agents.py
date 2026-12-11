@@ -64,6 +64,11 @@ Rules:
 - Weigh counter-evidence (for example a problem that was later solved).
 - Never state a reason or motive unless a record states it. Do not use outside statistics.
 - Every claim cites 1-5 records by ID with an exact quote copied from that record's text.
+- A claim is one plain fact that its citations show: who did what, when, how often. Leave the interpretation out
+  of the sentence ("indicating burnout", "suggesting job hunting", "a single point of failure"): the risk type
+  already says it, and a checker removes sentences that say more than the records.
+- Do not generalise: write "repeatedly", "frequently" or "several colleagues" only when the cited records show
+  several.
 - A number or date in a claim must come from STATS or from a record that claim cites.
 - A claim that rests on a statistic cites it as {"record_id": "STATS", "quote": "<metric name>"}, for example
   {"record_id": "STATS", "quote": "late_checkout_ratio"}.
@@ -447,7 +452,10 @@ def judge_prompt(items: list, facts: dict, context: dict) -> str:
         "1. supported: is every factual detail of the sentence shown by its records, the statistics, the metric "
         "definitions or the list of people? Check "
         "quantities, time of day, day of the week, dates and the order of events. A cautious reading marked with "
-        "words such as 'suggests' or 'may' is allowed; a detail that is not shown is not.\n"
+        "words such as 'suggests' or 'may' is allowed; a detail that is not shown is not. Naming the risk ('a sign of "
+        "burnout', 'points to job hunting', 'a key-person dependency') is the analyst's reading, not a factual "
+        "detail: do not reject a sentence for it, judge the facts it rests on. A motive or cause belongs to "
+        "question 2.\n"
         "2. stated: does a record say the cause or motive in words, answering why? A request, an action or a change "
         "in behaviour is a signal, not a cause. If the sentence asserts no cause, answer false.\n"
         'Return ONLY JSON: {"results": [{"claim": 0, "supported": true, "problem": "", "stated": false, '
