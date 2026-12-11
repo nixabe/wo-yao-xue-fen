@@ -69,8 +69,9 @@ DRAFT = {"employees": [
 class ScriptedChat:
     """Stands in for system2.chat.Chat: asks for one tool call, then answers with the next scripted draft."""
 
-    def __init__(self, drafts, system, tools, log):
+    def __init__(self, drafts, system, tools, log, **sampling):
         self.drafts, self.system, self.tools, self.log = drafts, system, tools, log
+        log.setdefault("sampling", []).append((system == A.JUDGE_SYSTEM, sampling))
         self.tools_unavailable = False
 
     def send(self, text):
@@ -88,7 +89,7 @@ class ScriptedChat:
 
 
 def factory(drafts, log):
-    return lambda system, tools: ScriptedChat(drafts, system, tools, log)
+    return lambda system, tools, **sampling: ScriptedChat(drafts, system, tools, log, **sampling)
 
 
 class Pipeline(unittest.TestCase):
@@ -140,6 +141,14 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(any("UNKNOWN METRIC" in r for r in self.reasons("E012")))
         prompt = next(p for p in self.log["prompts"] if "CLAIM 0" in p)
         self.assertIn('"statistic": "late_checkout_ratio = 0.65"', prompt)
+
+    def test_sampling_is_pinned(self):
+        drafts = sorted(k["seed"] for judge, k in self.log["sampling"] if not judge)
+        self.assertEqual(drafts, [A.BASE_SEED + 1, A.BASE_SEED + 2, A.BASE_SEED + 3])       # drafts differ, and repeat
+        self.assertTrue(all(k["temperature"] == A.ANALYST_TEMPERATURE for judge, k in self.log["sampling"] if not judge))
+        judges = [k for judge, k in self.log["sampling"] if judge]
+        self.assertEqual(({k["temperature"] for k in judges}, judges[0]["seed"]), ({0.0}, A.BASE_SEED))
+        self.assertFalse(self.result["sampling"]["ignored_by_model"])
 
     def test_scorecard_reads_system2_output(self):
         card = analysis.scorecard(analysis.load_tables(),
@@ -227,7 +236,7 @@ class Pooling(unittest.TestCase):
                                                     for n, t in lines.items()]}))
 
         drafts = [{"employees": [employee("E032", "high", ["attrition"], claim(t, quote("M01842")))]} for t in texts]
-        result = analyze_sync(["E032"], lambda s, t: Judge(drafts, s, t, {}), runs=3, log=False)
+        result = analyze_sync(["E032"], lambda s, t, **k: Judge(drafts, s, t, {}), runs=3, log=False)
         return result["employees"][0], seen
 
     def test_one_badly_worded_draft_does_not_lose_the_label(self):
@@ -250,8 +259,27 @@ class Pooling(unittest.TestCase):
                 return Turn(replies.pop(0)) if self.system == A.JUDGE_SYSTEM else super().send(text)
 
         draft = {"employees": [employee("E032", "high", ["attrition"], claim(self.FACT, quote("M01842")))]}
-        result = analyze_sync(["E032"], lambda s, t: Judge([draft], s, t, {}), runs=1, log=False)
+        result = analyze_sync(["E032"], lambda s, t, **k: Judge([draft], s, t, {}), runs=1, log=False)
         self.assertEqual((replies, result["unchecked_claims"]), ([], 0))
+
+
+class Sampling(unittest.TestCase):
+    def test_a_model_that_rejects_the_parameters_is_asked_again_without_them(self):
+        from system2.chat import Chat
+        chat = Chat("llama.cpp", "m", "", "system", temperature=0.0, seed=7)
+        seen = []
+
+        def create(**kwargs):
+            seen.append(kwargs)
+            if "temperature" in kwargs:
+                raise RuntimeError("Unsupported value: 'temperature' does not support 0 with this model.")
+            return "answer"
+
+        self.assertEqual(chat._create(create, model="m"), "answer")
+        self.assertEqual(seen, [{"model": "m", "temperature": 0.0, "seed": 7}, {"model": "m"}])
+        self.assertTrue(chat.sampling_ignored)
+        with self.assertRaisesRegex(RuntimeError, "down"):               # other errors are not swallowed
+            Chat("llama.cpp", "m", "", "system", seed=7)._create(lambda **k: (_ for _ in ()).throw(RuntimeError("down")))
 
 
 class Resilience(unittest.TestCase):
@@ -266,11 +294,11 @@ class Resilience(unittest.TestCase):
                 return super().send(text)
 
         draft = {"employees": []}
-        result = analyze_sync(["E032"], lambda s, t: Flaky([draft], s, t, {}), runs=2, log=False)
+        result = analyze_sync(["E032"], lambda s, t, **k: Flaky([draft], s, t, {}), runs=2, log=False)
         self.assertEqual((result["runs"], len(result["failed_runs"])), (1, 1))
 
     def test_total_failure_shows_the_real_error(self):
-        def broken(system, tools):
+        def broken(system, tools, **sampling):
             raise ValueError("No API key")
 
         with self.assertRaisesRegex(Exception, "No API key"):

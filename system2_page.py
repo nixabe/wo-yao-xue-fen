@@ -88,6 +88,9 @@ def _show(key: str, result: dict, tables: dict, names: dict, s1_results: dict):
     if result["tools_unavailable"]:
         st.warning("This model server refused tool calling: the Analyst used only the pre-fetched MCP results.")
 
+    if result.get("sampling", {}).get("ignored_by_model"):
+        st.warning("This model does not accept a fixed temperature or seed: the same analysis can differ between runs.")
+
     if result.get("unchecked_claims"):
         st.warning(f"The judge gave no usable answer for {result['unchecked_claims']} claim(s). They passed the "
                    "code checks only.")
@@ -129,8 +132,8 @@ def render(tables: dict, provider: str, model: str, api_key: str, base_url: str,
     names = dict(zip(employees.employee_id, employees.name))
     departments = sorted(employees.department.unique())
 
-    def factory(system, tools):
-        return Chat(provider, model, api_key, system, tools, base_url)
+    def factory(system, tools, **sampling):
+        return Chat(provider, model, api_key, system, tools, base_url, **sampling)
 
     ui.page_header("05 · System 2", "System 2: MCP + Multi-Agent",
                    "The model reads records only through MCP servers, as employee IDs, with injected text removed. "
