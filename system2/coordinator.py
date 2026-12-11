@@ -36,41 +36,75 @@ async def _analyst_run(hub, chat_factory, prompt, scope):
     return turn.text, getattr(chat, "tools_unavailable", False)
 
 
-async def _audit_run(hub, chat_factory, draft, stats, baselines, judge_context):
-    """Evidence, number, detail, judge and statistics checks on one draft."""
-    audited, to_judge, facts = {}, [], {}
-    for eid, item in draft.items():
-        claims, rejected = await A.evidence_auditor(hub, eid, item["claims"], stats[eid])
-        claims, bad_numbers = A.check_numbers(claims, stats[eid], baselines[eid])
-        rejected += bad_numbers
-        claims, bad_details = A.check_details(claims, stats[eid])
-        rejected += bad_details
-        to_judge += [(eid, c) for c in claims]
-        facts[eid] = {"person": {k: v for k, v in stats[eid].items() if k not in ("examples", "employee_id")},
-                      "department_means": baselines[eid].get("shown_means", {})}
-        audited[eid] = {**item, "claims": claims, "rejected": rejected}
+async def _judge(chat_factory, items, facts, judge_context) -> list:
+    """Verdicts for [(employee_id, claim)], in batches. A batch whose reply cannot be read is asked once more."""
+    async def one(batch):
+        prompt = A.judge_prompt(batch, facts, judge_context)
+        verdicts = []
+        for _ in range(2):
+            try:
+                reply = await asyncio.to_thread(chat_factory(A.JUDGE_SYSTEM, []).send, prompt)
+            except Exception as exc:        # a lost judge call leaves claims marked "unchecked"; it loses no run
+                reply = type("Reply", (), {"text": f"judge call failed: {exc}"})
+            verdicts = A.judge_verdicts(reply.text, batch)
+            if any(v["supported"] is not None for v in verdicts):
+                break
+        return verdicts
 
-    if to_judge:
-        judge = chat_factory(A.JUDGE_SYSTEM, [])
-        reply = await asyncio.to_thread(judge.send, A.judge_prompt(to_judge, facts, judge_context))
-        for (eid, claim), verdict in zip(to_judge, A.judge_verdicts(reply.text, to_judge)):
-            why = A.apply_verdict(claim, verdict)
-            if why:
-                audited[eid]["claims"].remove(claim)
-                audited[eid]["rejected"].append({"auditor": "Grounding", "claim": claim["text"], "reason": why,
-                                                 "error_type": "hallucination"})
+    batches = [items[i:i + A.JUDGE_BATCH] for i in range(0, len(items), A.JUDGE_BATCH)]
+    return [v for batch in await asyncio.gather(*map(one, batches)) for v in batch]
 
-    for eid, item in audited.items():
-        supported, vetoed = A.statistics_auditor(item["risk_types"], stats[eid], baselines[eid])
-        # A label also needs something that survived the other auditors.
-        if supported and not item["claims"]:
-            vetoed += [(t, "no claim with valid evidence is left") for t in supported]
-            supported = []
-        item["risk_types"], item["vetoed"] = supported, vetoed
-        if not A.AT_RISK_TYPES & set(supported):
-            item["risk_level"] = "low"
-        item["rejected"] += [{"auditor": "Statistics", "claim": f"risk type: {t}", "reason": why,
-                              "error_type": "logic error"} for t, why in vetoed]
+
+async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context) -> list:
+    """Audit all drafts together.
+
+    Code checks run per draft. The judge then reads every distinct surviving sentence once, so the same sentence
+    gets the same verdict in every draft. A risk label needs (a) the Analyst's vote in that draft, (b) the
+    statistics, and (c) at least one sentence about that person that survived in ANY draft. Before, (c) was
+    per draft, so a label fell whenever one draft happened to be worded in a way the judge rejects."""
+    audited, facts = [], {}
+    for draft in drafts:
+        run = {}
+        for eid, item in draft.items():
+            claims, rejected = await A.evidence_auditor(hub, eid, item["claims"], stats[eid])
+            claims, bad_numbers = A.check_numbers(claims, stats[eid], baselines[eid])
+            claims, bad_details = A.check_details(claims, stats[eid])
+            facts[eid] = {"person": {k: v for k, v in stats[eid].items() if k not in ("examples", "employee_id")},
+                          "department_means": baselines[eid].get("shown_means", {})}
+            run[eid] = {**item, "claims": claims, "rejected": rejected + bad_numbers + bad_details}
+        audited.append(run)
+
+    pool = {}                                   # (employee, sentence) -> the first claim that says it
+    for run in audited:
+        for eid, item in run.items():
+            for claim in item["claims"]:
+                pool.setdefault((eid, claim["text"]), claim)
+    to_judge = [(eid, claim) for (eid, _), claim in pool.items()]
+    verdicts = dict(zip(pool, await _judge(chat_factory, to_judge, facts, judge_context))) if to_judge else {}
+
+    survivors = set()                           # employees with at least one sentence left in any draft
+    for run in audited:
+        for eid, item in run.items():
+            for claim in list(item["claims"]):
+                why = A.apply_verdict(claim, verdicts[eid, claim["text"]])
+                if why:
+                    item["claims"].remove(claim)
+                    item["rejected"].append({"auditor": "Grounding", "claim": claim["text"], "reason": why,
+                                             "error_type": "hallucination"})
+            if item["claims"]:
+                survivors.add(eid)
+
+    for run in audited:
+        for eid, item in run.items():
+            supported, vetoed = A.statistics_auditor(item["risk_types"], stats[eid], baselines[eid])
+            if supported and eid not in survivors:
+                vetoed += [(t, "no claim with valid evidence is left in any run") for t in supported]
+                supported = []
+            item["risk_types"], item["vetoed"] = supported, vetoed
+            if not A.AT_RISK_TYPES & set(supported):
+                item["risk_level"] = "low"
+            item["rejected"] += [{"auditor": "Statistics", "claim": f"risk type: {t}", "reason": why,
+                                  "error_type": "logic error"} for t, why in vetoed]
     return audited
 
 
@@ -118,11 +152,9 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
                 failed.append(err)
                 continue
             drafts.append(draft)
-        # Drafts are audited side by side: each audit waits for its own judge call.
-        audited = await asyncio.gather(*[_audit_run(hub, chat_factory, d, stats, baselines, judge_context)
-                                         for d in drafts])
-        if not audited:
+        if not drafts:
             raise AnalysisFailed(f"No run returned a readable answer: {failed[0] if failed else 'no runs'}")
+        audited = await _audit(hub, chat_factory, drafts, stats, baselines, judge_context)
 
         merged = A.consistency_checker(audited)
         if log:

@@ -6,6 +6,7 @@ while the three MCP servers are real subprocesses talking over stdio.
 """
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -205,6 +206,52 @@ class Consistency(unittest.TestCase):                                # K5
         item = result["employees"][0]
         self.assertEqual((item["status"], item["risk_level"]), ("uncertain", "uncertain"))
         self.assertFalse(analysis.is_at_risk(item))
+
+
+class Pooling(unittest.TestCase):
+    """A label must not depend on how one draft happened to be worded (the misses of the 2026-12-05 runs)."""
+    FACT = "Asked a peer to be a reference."
+    OPINION = "Asking for a reference indicates an intent to leave."
+
+    def run_with(self, texts):
+        seen = []
+
+        class Judge(ScriptedChat):
+            def send(self, text):
+                if self.system != A.JUDGE_SYSTEM:
+                    return super().send(text)
+                seen.append(text)
+                numbers = [int(n) for n in re.findall(r"^CLAIM (\d+) ", text, re.MULTILINE)]
+                lines = dict(zip(numbers, re.findall(r"^CLAIM \d+ \(about E\d+\): (.*)$", text, re.MULTILINE)))
+                return Turn(json.dumps({"results": [{"claim": n, "supported": "indicates" not in t, "stated": False}
+                                                    for n, t in lines.items()]}))
+
+        drafts = [{"employees": [employee("E032", "high", ["attrition"], claim(t, quote("M01842")))]} for t in texts]
+        result = analyze_sync(["E032"], lambda s, t: Judge(drafts, s, t, {}), runs=3, log=False)
+        return result["employees"][0], seen
+
+    def test_one_badly_worded_draft_does_not_lose_the_label(self):
+        item, seen = self.run_with([self.FACT, self.OPINION, self.FACT])
+        self.assertEqual((item["status"], item["votes"]), ("confirmed", "3/3 runs at risk"))
+        self.assertNotIn("indicates", item["summary"])                # the sentence itself is still removed
+        self.assertEqual(len(seen), 1)                                # one judge call for all drafts
+        self.assertEqual(seen[0].count("\nCLAIM "), 2)               # the repeated sentence is judged once
+
+    def test_no_surviving_sentence_in_any_draft_still_vetoes(self):
+        item, _ = self.run_with([self.OPINION] * 3)
+        self.assertEqual((item["status"], item["risk_types"]), ("needs review", []))
+        self.assertFalse(analysis.is_at_risk(item))
+
+    def test_unreadable_judge_reply_is_asked_again(self):
+        replies = ["sorry, here it is", json.dumps({"results": [{"claim": 0, "supported": True, "stated": False}]})]
+
+        class Judge(ScriptedChat):
+            def send(self, text):
+                return Turn(replies.pop(0)) if self.system == A.JUDGE_SYSTEM else super().send(text)
+
+        draft = {"employees": [employee("E032", "high", ["attrition"], claim(self.FACT, quote("M01842")))]}
+        result = analyze_sync(["E032"], lambda s, t: Judge([draft], s, t, {}), runs=1, log=False)
+        self.assertEqual((replies, result["unchecked_claims"]), ([], 0))
 
 
 class Resilience(unittest.TestCase):
