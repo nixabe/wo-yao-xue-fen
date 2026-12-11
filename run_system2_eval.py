@@ -5,6 +5,10 @@ Run the midterm tests against System 2 with a real model and measure the KPIs.
         $env:LLAMACPP_BASE_URL = "http://host:port/v1"      # for llama.cpp; hosted providers use their API key variable
         python run_system2_eval.py --provider llama.cpp --repeats 3
 
+    bash, self-hosted Clef-Flash:
+        export CLEF_BASE_URL=http://host:port/v1 CLEF_API_KEY=...
+        python run_system2_eval.py --provider Clef-Flash --repeats 3
+
 Each repeat analyses the five departments (each with --runs Analyst drafts) plus the planted attrition and
 injection cases one by one (E032 and E044 in the default data). --db runs the same on another company,
 for example a holdout one made by holdout_eval.py. Results: docs/system2_results.json. Findings go to docs/system2_findings.csv,
@@ -49,6 +53,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", choices=list(PROVIDERS), default="llama.cpp")
     parser.add_argument("--model", default="")
+    parser.add_argument("--base-url", default="", help="address of a self-hosted server (default: its environment variable)")
     parser.add_argument("--runs", type=int, default=3, help="Analyst drafts per analysis (consistency check)")
     parser.add_argument("--repeats", type=int, default=3, help="how often the whole test set is repeated")
     parser.add_argument("--out", default=str(ROOT / "docs" / "system2_results.json"))
@@ -62,7 +67,7 @@ def main():
     key = default_key(args.provider)
 
     def factory(system, tools, **sampling):
-        return Chat(args.provider, model, key, system, tools, **sampling)
+        return Chat(args.provider, model, key, system, tools, args.base_url, **sampling)
 
     tables = A.load_tables(Path(args.db)) if args.db else A.load_tables()
     emps = tables["employees"]

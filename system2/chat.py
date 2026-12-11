@@ -1,5 +1,5 @@
 """
-A conversation with tool calling for the same four providers as llm.py.
+A conversation with tool calling for the same providers as llm.py.
 
     chat = Chat(provider, model, api_key, system, tools, base_url)
     turn = chat.send("...")                    # -> Turn(text, calls)
@@ -14,7 +14,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from llm import GEMINI_BASE_URL, LLAMACPP_BASE_URL, PROVIDERS
+from llm import GEMINI_BASE_URL, PROVIDERS, SELF_HOSTED, self_hosted_url
 
 
 @dataclass
@@ -34,7 +34,7 @@ class Chat:
     def __init__(self, provider: str, model: str, api_key: str, system: str, tools: list | None = None,
                  base_url: str = "", max_tokens: int = 8192, temperature: float | None = None,
                  seed: int | None = None):
-        self.provider, self.model, self.system = provider, model or "local", system
+        self.provider, self.model, self.system = provider, model or PROVIDERS[provider][0], system
         self.tools = list(tools or [])
         self.max_tokens = max_tokens
         self.tools_unavailable = False
@@ -45,9 +45,9 @@ class Chat:
         if seed is not None and provider != "Claude":        # the Claude API has no seed
             self.sampling["seed"] = seed
         self.messages = []
-        if provider == "llama.cpp":
+        if provider in SELF_HOSTED:
             from openai import OpenAI
-            self.client = OpenAI(api_key=api_key or "no-key", base_url=base_url or LLAMACPP_BASE_URL)
+            self.client = OpenAI(api_key=api_key or "no-key", base_url=self_hosted_url(provider, base_url))
         else:
             if not api_key:
                 raise ValueError(f"No API key for {provider}. Enter it in the sidebar or set {PROVIDERS[provider][1]}.")

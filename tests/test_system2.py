@@ -282,6 +282,19 @@ class Sampling(unittest.TestCase):
             Chat("llama.cpp", "m", "", "system", seed=7)._create(lambda **k: (_ for _ in ()).throw(RuntimeError("down")))
 
 
+class Providers(unittest.TestCase):
+    def test_clef_flash_is_a_self_hosted_provider(self):
+        import llm
+        from system2.chat import Chat
+        self.assertEqual(llm.PROVIDERS["Clef-Flash"][1], "CLEF_API_KEY")
+        chat = Chat("Clef-Flash", "", "secret", "system", base_url="http://host:8000")
+        self.assertEqual((chat.model, str(chat.client.base_url)), (llm.PROVIDERS["Clef-Flash"][0], "http://host:8000/v1/"))
+        self.assertEqual(llm.self_hosted_url("llama.cpp", "http://host:8080/v1/"), "http://host:8080/v1")
+        if not llm.SELF_HOSTED["Clef-Flash"]:
+            with self.assertRaisesRegex(ValueError, "CLEF_BASE_URL"):
+                Chat("Clef-Flash", "", "", "system")
+
+
 class Resilience(unittest.TestCase):
     def test_one_failed_run_does_not_lose_the_others(self):
         calls = []
