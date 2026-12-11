@@ -55,6 +55,8 @@ Rules:
 - Never state a reason or motive unless a record states it. Do not use outside statistics.
 - Every claim cites 1-5 records by ID with an exact quote copied from that record's text.
 - A number or date in a claim must come from STATS or from a record that claim cites.
+- A claim that rests on a statistic cites it as {"record_id": "STATS", "quote": "<metric name>"}, for example
+  {"record_id": "STATS", "quote": "late_checkout_ratio"}.
 - You may call tools to look up more records before answering.
 
 Return ONLY a JSON object:
@@ -192,13 +194,42 @@ def citation_status(eid: str, record: dict, quote: str) -> str:
     return "OK"
 
 
-async def evidence_auditor(hub: ToolHub, eid: str, claims: list) -> tuple:
-    """Returns (claims that keep at least one valid citation, rejections)."""
+STATS_ID = re.compile(r"stat(s|istics?)?\b", re.IGNORECASE)      # "STATS", "STATS:late_checkout_ratio", "statistics"
+_NOT_METRICS = ("employee_id", "examples")
+NIGHT_METRICS = ("late_checkout_days", "late_checkout_ratio", "late_checkout_weeks", "night_messages",
+                 "night_message_ratio")
+
+
+def stat_citation(eid: str, rid: str, quote: str, stats: dict):
+    """A citation of the person's own statistics, checked against what employee_stats returned.
+    Returns the evidence entry, or None when no metric of that name exists."""
+    named = f"{rid} {quote}".lower()
+    metrics = [k for k in stats if k not in _NOT_METRICS and re.search(rf"(?<![a-z_]){k}(?![a-z_])", named)]
+    if not metrics:
+        return None
+    metric = max(metrics, key=len)
+    shown = f"{metric} = {json.dumps(stats[metric])}"
+    return {"record_id": f"STATS:{metric}", "quote": shown, "status": "OK", "text": shown, "timestamp": "",
+            "from": eid, "to": None, "channel": "statistics", "metric": metric, "value": stats[metric]}
+
+
+async def evidence_auditor(hub: ToolHub, eid: str, claims: list, stats: dict | None = None) -> tuple:
+    """Returns (claims that keep at least one valid citation, rejections).
+    `stats` is this person's employee_stats result: with it, a claim may cite a statistic instead of a record."""
     kept, rejected = [], []
     for claim in claims:
         valid = []
         for ev in claim["evidence"]:
             rid, quote = str(ev.get("record_id", "")).strip(" []"), str(ev.get("quote", ""))
+            if stats is not None and STATS_ID.match(rid):
+                cited = stat_citation(eid, rid, quote, stats)
+                if cited:
+                    valid.append(cited)
+                else:
+                    rejected.append({"auditor": "Evidence", "claim": claim["text"],
+                                     "reason": f"{rid}: UNKNOWN METRIC: no statistic of that name",
+                                     "error_type": "fabricated citation"})
+                continue
             record = await hub.call("evidence_auditor", "get_record", record_id=rid)
             status = citation_status(eid, record, quote)
             if status == "OK":
@@ -302,6 +333,8 @@ def _asserted(pattern, text: str) -> bool:
 
 
 def _at_night(ev: dict) -> bool:
+    if "metric" in ev:              # a statistic: a count or share of late check-outs or night messages above zero
+        return ev["metric"] in NIGHT_METRICS and bool(ev["value"])
     clock = ev["timestamp"][11:16]
     if clock and (clock >= "21:00" or clock < "06:00"):
         return True
@@ -310,6 +343,8 @@ def _at_night(ev: dict) -> bool:
 
 
 def _at_weekend(ev: dict) -> bool:
+    if "metric" in ev:
+        return False
     return date.fromisoformat(ev["timestamp"][:10]).weekday() >= 5 or bool(WEEKEND_WORDS.search(ev["text"]))
 
 
@@ -333,7 +368,8 @@ def detail_problem(claim: dict, stats: dict):
         return "mentions a weekend, but no cited record is from a weekend"
     shown = set()
     for ev in evidence:
-        shown |= {int(ev["timestamp"][8:10])} | dates_in(ev["text"])
+        if "metric" not in ev:
+            shown |= {int(ev["timestamp"][8:10])} | dates_in(ev["text"])
     unshown = dates_in(text) - shown - {SPLIT_DAY}
     if unshown:
         return f"names September {', '.join(map(str, sorted(unshown)))}, which no cited record is dated"
@@ -342,7 +378,7 @@ def detail_problem(claim: dict, stats: dict):
         real = [stats.get("avg_words_first_half"), stats.get("avg_words_second_half")]
         ok = all(any(r is not None and n in (r, round(r)) for r in real) for n in said)
         if not ok and not re.search(r"averag|typical|mean\b", text, re.IGNORECASE):
-            lengths = [len(ev["text"].split()) for ev in evidence]      # a description of the cited messages
+            lengths = [len(ev["text"].split()) for ev in evidence if "metric" not in ev]   # the cited messages
             ok = bool(lengths) and all(min(lengths) <= n <= max(lengths) for n in said)
         if not ok:
             return f"'{match.group(0)}' does not match the measured reply lengths"
@@ -367,6 +403,8 @@ def _when(timestamp: str) -> str:
 
 
 def _record_line(ev: dict) -> str:
+    if "metric" in ev:
+        return json.dumps({"id": ev["record_id"], "statistic": ev["text"]}, ensure_ascii=False)
     out = {"id": ev["record_id"], "when": _when(ev["timestamp"]), "from": ev.get("from"), "to": ev.get("to"),
            "channel": ev.get("channel"), "text": ev["text"]}
     return json.dumps({k: v for k, v in out.items() if v}, ensure_ascii=False)
