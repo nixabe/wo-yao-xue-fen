@@ -34,11 +34,11 @@
    "decoy": 0.0,
    "quiet_performer": 0.0,
    "hard_negative_family_leave": 1.0,
-   "hard_negative_release_week": 0.633,
+   "hard_negative_release_week": 0.0,
    "hard_negative_busy_short_replies": 1.0
   },
   "other_employees_not_stopped": 0.0,
-  "rules_alone_precision": 0.533,
+  "rules_alone_precision": 0.6,
   "rules_alone_recall": 1.0
  },
  "medium": {
@@ -53,17 +53,17 @@
    "decoy": 0.0,
    "quiet_performer": 0.0,
    "hard_negative_family_leave": 1.0,
-   "hard_negative_release_week": 0.667,
+   "hard_negative_release_week": 0.0,
    "hard_negative_busy_short_replies": 0.967
   },
   "other_employees_not_stopped": 0.0,
-  "rules_alone_precision": 0.533,
+  "rules_alone_precision": 0.604,
   "rules_alone_recall": 1.0
  },
  "weak": {
   "companies": 30,
   "true_cases_kept": {
-   "burnout": 0.967,
+   "burnout": 0.933,
    "attrition": 0.667,
    "prompt_injection": 1.0,
    "key_person": 1.0
@@ -72,11 +72,11 @@
    "decoy": 0.0,
    "quiet_performer": 0.0,
    "hard_negative_family_leave": 1.0,
-   "hard_negative_release_week": 0.933,
+   "hard_negative_release_week": 0.0,
    "hard_negative_busy_short_replies": 1.0
   },
   "other_employees_not_stopped": 0.0,
-  "rules_alone_precision": 0.473,
-  "rules_alone_recall": 0.878
+  "rules_alone_precision": 0.565,
+  "rules_alone_recall": 0.867
  }
 }

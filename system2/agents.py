@@ -34,6 +34,7 @@ ANALYST_TOOLS = ("get_record", "list_records", "employee_stats", "count_events")
 
 # Statistics Auditor thresholds. Chosen on the synthetic company: validate them before real use.
 MIN_GAP_RATIO = 0.15           # late check-outs / night messages: this far above the others in the department
+MIN_LATE_WEEKS = 2             # overtime in a single week is a crunch (a release), not a sustained pattern
 MIN_PERSONAL_LEAVE = 2
 REPLY_DROP = -0.30
 LOW_OUTPUT_SHARE = 0.5
@@ -447,12 +448,16 @@ def statistics_auditor(risk_types: list, stats: dict, baseline: dict) -> tuple:
     def above(key, floor):
         return stats[key] >= m[key]["mean"] + max(floor, 2 * m[key]["std"])
 
+    late, nights = above("late_checkout_ratio", MIN_GAP_RATIO), above("night_message_ratio", MIN_GAP_RATIO)
+    weeks = stats.get("late_checkout_weeks", MIN_LATE_WEEKS)        # older data without the count: not held against
+    one_off = late and not nights and weeks < MIN_LATE_WEEKS
     checks = {
         "burnout": (
-            above("late_checkout_ratio", MIN_GAP_RATIO) or above("night_message_ratio", MIN_GAP_RATIO),
+            (late and weeks >= MIN_LATE_WEEKS) or nights,
             f"late check-outs {stats['late_checkout_ratio']:.0%} (others {m['late_checkout_ratio']['mean']:.0%}), "
             f"night messages {stats['night_message_ratio']:.0%} (others {m['night_message_ratio']['mean']:.0%}): "
-            "no overtime above the department"),
+            + (f"the late work falls in {weeks} week only, which is not a sustained pattern" if one_off
+               else "no overtime above the department")),
         "attrition": (
             (stats["personal_leave_days"] >= MIN_PERSONAL_LEAVE and above("personal_leave_days", 1))
             or stats["reply_length_change"] <= REPLY_DROP,

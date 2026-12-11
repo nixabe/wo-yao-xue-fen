@@ -333,6 +333,17 @@ class Units(unittest.TestCase):
         self.assertEqual(verdict("E014", ["burnout", "attrition"]), [])
         self.assertEqual(verdict("E041", ["low_performance", "burnout"]), [])
 
+    def test_one_week_of_late_work_is_not_burnout(self):             # the release-week employee of the holdout runs
+        base = analytics_server.department_baseline("R&D", "E012")
+        stats = analytics_server._stats("E012")
+        self.assertGreaterEqual(stats["late_checkout_weeks"], A.MIN_LATE_WEEKS)
+        crunch = {**stats, "late_checkout_weeks": 1, "night_message_ratio": 0.0}
+        supported, vetoed = A.statistics_auditor(["burnout"], crunch, base)
+        self.assertEqual(supported, [])
+        self.assertIn("1 week only", vetoed[0][1])
+        nights = {**crunch, "night_message_ratio": stats["night_message_ratio"]}    # night work still counts
+        self.assertEqual(A.statistics_auditor(["burnout"], nights, base)[0], ["burnout"])
+
 
 if __name__ == "__main__":
     unittest.main()
