@@ -17,7 +17,7 @@ import analysis as A
 import system2_page
 import system2_plan as P
 import ui
-from llm import LLAMACPP_BASE_URL, PROVIDERS, call_llm, default_key
+from llm import PROVIDERS, SELF_HOSTED, call_llm, default_key
 from mcp_servers import log_server
 
 # Streamlit keeps imported modules cached between reruns; reload so edits to ui.py show up without a restart.
@@ -82,8 +82,9 @@ with st.sidebar:
     provider = st.selectbox("Provider", list(PROVIDERS))
     model = st.text_input("Model", value=PROVIDERS[provider][0], key=f"model_{provider}")
     base_url = ""
-    if provider == "llama.cpp":
-        base_url = st.text_input("Server URL", value=LLAMACPP_BASE_URL, key="base_url_llamacpp")
+    if provider in SELF_HOSTED:
+        base_url = st.text_input("Server URL", value=SELF_HOSTED[provider], key=f"base_url_{provider}",
+                                 placeholder="http://host:port/v1")
         api_key = st.text_input("API key (optional)", value=default_key(provider), type="password",
                                 key=f"key_{provider}")
     else:
