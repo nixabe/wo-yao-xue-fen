@@ -231,6 +231,56 @@ wrongly flagged employee), "multiple replies consisting of single words" (one re
 checks only): recall 100% in 12 of 12 rounds, mean precision 92% (75% in 4 rounds), 4 false flags instead of 2.
 Adopting it after seeing these data would be tuning on them.
 
+## Stability changes (2026-12-11): replay, not yet a live run
+
+**What we found.** In the saved runs the Analyst named the real cases in 3 of 3 drafts almost every time, and the
+Statistics Auditor is code. The verdict still moved, because a label fell whenever the judge rejected every sentence
+of that one draft: 3 of 3 became 2 of 3, "uncertain", and counted as missed. Which draft was worded as an
+interpretation ("indicating burnout") was chance. Twenty-five citations were rejected only because the model cited a
+statistic as `STATS`, which the format did not allow. No temperature or seed was set anywhere.
+
+**What changed.**
+
+| Change | Where |
+| --- | --- |
+| A label needs the Analyst's vote in that draft, the statistics, and one surviving sentence in **any** draft | `system2/coordinator.py` |
+| The judge reads each distinct sentence once, for all drafts | `system2/coordinator.py` |
+| A statistic can be cited and is checked in code | `system2/agents.py` |
+| Burnout needs late work in at least 2 weeks, or night messages (`late_checkout_weeks`) | `hr-analytics-server`, Statistics Auditor |
+| Judge at temperature 0; draft *k* at 0.2 with seed + *k* | `system2/chat.py` |
+| The Analyst is asked for plain facts; the judge is told that naming the risk is not a factual error | `system2/agents.py` |
+| Optional judge: Clef-Flash, a self-hosted decision model that samples nothing | `system2/clef.py` |
+
+**Replay** (`python replay_drafts.py`, raw output [`replay_drafts_results.json`](docs/replay_drafts_results.json)):
+the 12 saved sets of drafts (2026-12-04 and 12-05), audited again.
+
+| Same drafts, 12 rounds | As run then | Current rules |
+| --- | --- | --- |
+| Rounds with 100% precision | 10 | 12 |
+| Rounds with 100% recall | 6 | 12 |
+| Flagged people who are flagged in every round, per run | 33%, 33%, 50%, 75% | 100% in all four |
+| Release-week employee flagged | 2 rounds | 0 |
+
+The verdicts are the same with Clef-Flash as the judge and with no judge at all (`--judge none`): on these drafts the
+gain comes from pooling the evidence and from the overtime rule. Clef-Flash decides which sentences are shown (it
+removed 95 of 403; two runs gave identical probabilities) and judges a department in about three seconds.
+
+**The overtime rule on 90 companies it has not seen** (`python holdout_eval.py`): the release-week employee passed the
+Statistics Auditor in 63%, 67% and 93% of companies (full, medium, weak signals) and now passes in none. The cost: a
+true burnout case with weak signals is kept in 93% of companies instead of 97%.
+
+**How far to trust this.**
+
+- These rules were written after reading these runs. The replay shows that they do what they were built for. It is
+  not evidence about new data, and the drafts were written with the old prompt.
+- **No live run has been made with the new code.** The pinned sampling and the new prompts are therefore unmeasured.
+- Clef-Flash was tuned on about twenty hand-written sentences. With a short true/false question it separated them
+  well on records (true 0.92 or more, false 0.02 or less). On statistics it accepted "sends fewer night messages than
+  the department average" for a person far above it. A wrong sentence of that kind can be shown; it cannot create a
+  label, because the Statistics Auditor decides labels from the numbers.
+- Family leave and a busy fortnight still pass the Statistics Auditor. They were not flagged because the Analyst did
+  not accuse them.
+
 ## How far to trust the 100%
 
 The thresholds were chosen on one synthetic company. We then froze them and generated new companies

@@ -1,0 +1,354 @@
+{
+ "judge": "Clef-Flash",
+ "runs": {
+  "system2_results_v2.json": {
+   "then": {
+    "flag_agreement": 0.333,
+    "precision": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "recall": {
+     "min": 0.3333333333333333,
+     "max": 1.0,
+     "mean": 0.778,
+     "range": 0.667
+    },
+    "rounds": [
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": []
+     },
+     {
+      "precision": 1.0,
+      "recall": 0.3333333333333333,
+      "false_positives": [],
+      "missed": [
+       "E032",
+       "E044"
+      ]
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": []
+     }
+    ]
+   },
+   "now": {
+    "flag_agreement": 1.0,
+    "precision": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "recall": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "moved": {},
+    "rounds": [
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 22,
+      "sentences_rejected_by_judge": 7
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 24,
+      "sentences_rejected_by_judge": 7
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 23,
+      "sentences_rejected_by_judge": 6
+     }
+    ]
+   }
+  },
+  "system2_results_v3.json": {
+   "then": {
+    "flag_agreement": 0.333,
+    "precision": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "recall": {
+     "min": 0.3333333333333333,
+     "max": 1.0,
+     "mean": 0.667,
+     "range": 0.667
+    },
+    "rounds": [
+     {
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "false_positives": [],
+      "missed": [
+       "E012"
+      ]
+     },
+     {
+      "precision": 1.0,
+      "recall": 0.3333333333333333,
+      "false_positives": [],
+      "missed": [
+       "E012",
+       "E044"
+      ]
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": []
+     }
+    ]
+   },
+   "now": {
+    "flag_agreement": 1.0,
+    "precision": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "recall": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "moved": {},
+    "rounds": [
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 18,
+      "sentences_rejected_by_judge": 7
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 24,
+      "sentences_rejected_by_judge": 7
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 23,
+      "sentences_rejected_by_judge": 12
+     }
+    ]
+   }
+  },
+  "system2_holdout_live.json": {
+   "then": {
+    "flag_agreement": 0.5,
+    "precision": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "recall": {
+     "min": 0.3333333333333333,
+     "max": 0.6666666666666666,
+     "mean": 0.556,
+     "range": 0.333
+    },
+    "rounds": [
+     {
+      "precision": 1.0,
+      "recall": 0.3333333333333333,
+      "false_positives": [],
+      "missed": [
+       "E032",
+       "E048"
+      ]
+     },
+     {
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "false_positives": [],
+      "missed": [
+       "E048"
+      ]
+     },
+     {
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "false_positives": [],
+      "missed": [
+       "E048"
+      ]
+     }
+    ]
+   },
+   "now": {
+    "flag_agreement": 1.0,
+    "precision": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "recall": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "moved": {},
+    "rounds": [
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 28,
+      "sentences_rejected_by_judge": 9
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 23,
+      "sentences_rejected_by_judge": 8
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 23,
+      "sentences_rejected_by_judge": 7
+     }
+    ]
+   }
+  },
+  "system2_holdout2_live.json": {
+   "then": {
+    "flag_agreement": 0.75,
+    "precision": {
+     "min": 0.75,
+     "max": 1.0,
+     "mean": 0.833,
+     "range": 0.25
+    },
+    "recall": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "rounds": [
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": []
+     },
+     {
+      "precision": 0.75,
+      "recall": 1.0,
+      "false_positives": [
+       "E036"
+      ],
+      "missed": []
+     },
+     {
+      "precision": 0.75,
+      "recall": 1.0,
+      "false_positives": [
+       "E036"
+      ],
+      "missed": []
+     }
+    ]
+   },
+   "now": {
+    "flag_agreement": 1.0,
+    "precision": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "recall": {
+     "min": 1.0,
+     "max": 1.0,
+     "mean": 1.0,
+     "range": 0.0
+    },
+    "moved": {},
+    "rounds": [
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [
+       "E037"
+      ],
+      "sentences_shown": 36,
+      "sentences_rejected_by_judge": 4
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 30,
+      "sentences_rejected_by_judge": 9
+     },
+     {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_positives": [],
+      "missed": [],
+      "uncertain": [],
+      "sentences_shown": 34,
+      "sentences_rejected_by_judge": 12
+     }
+    ]
+   }
+  }
+ }
+}
