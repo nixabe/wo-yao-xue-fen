@@ -32,10 +32,13 @@ The data is a **synthetic** company with six planted cases (`generate_data.py`, 
 System 2 was measured on 2026-12-05 with a self-hosted OpenAI-compatible model on two synthetic companies, three
 rounds each (System 1 on the first one only). People it missed were still listed as "uncertain".
 
-**After the stability changes (2026-12-11):** the same saved drafts, audited again with the current rules, give
-100% precision and 100% recall in all 12 rounds, and everybody flagged is flagged in every round (before: 33–75% of
-them). This is a replay of drafts the rules were changed on, **not a new live run**; see
-[the verification log](VERIFICATION_LOG.md#stability-changes-2026-12-11-replay-not-yet-a-live-run).
+**After the stability changes (live run of 2026-12-11):** precision 100% and recall 100% in all 6 rounds, on the
+original company and on a new one that no rule had seen. The same people were flagged in every round (before: 33–75%
+of them), nobody ended as "uncertain", 0 of 345 citations shown were bad, and a department took 86 and 100 seconds on
+average. Analyst: self-hosted `echo`; judge: Clef-Flash; a different seed in every round. Small numbers: three people
+at risk per company. The "needs review" list still changed between rounds, and 5 of 12 single-employee analyses lost
+one draft to a server timeout. See
+[the verification log](VERIFICATION_LOG.md#fourth-live-run-2026-12-11-the-stability-changes-with-the-real-model).
 
 **Read with care:** the table above is the live run of 2026-12-05, where results varied between runs. On the company the rules had never seen, an innocent employee who worked
 late for one release was flagged in 2 of 3 rounds; on the first company, some real cases ended as "uncertain". The
@@ -155,7 +158,9 @@ python run_system2_eval.py --db holdout.db --out docs/system2_holdout_live.json
 
 - Event order and "does this follow?" rest on a judge model that is sometimes too strict and sometimes misses errors.
   Clef-Flash is repeatable, not infallible: in a small test it accepted a wrong comparison with the department mean.
-- The stability changes are measured on saved drafts only. A live run on a company no rule has seen is still missing.
+- The live run after the stability changes is small: two synthetic companies from one generator, three people at
+  risk each, one Analyst model. People whose label is vetoed ("needs review") still differ between runs.
+- A model request that never answers holds an analysis for 30 minutes before the draft is dropped.
 - A reworded injection can get past the pattern guard.
 - Synthetic data only. Innocent look-alikes (family leave, release week) pass the Statistics Auditor.
 - Latency is above target.

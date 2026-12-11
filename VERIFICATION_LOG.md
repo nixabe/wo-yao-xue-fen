@@ -273,13 +273,72 @@ true burnout case with weak signals is kept in 93% of companies instead of 97%.
 
 - These rules were written after reading these runs. The replay shows that they do what they were built for. It is
   not evidence about new data, and the drafts were written with the old prompt.
-- **No live run has been made with the new code.** The pinned sampling and the new prompts are therefore unmeasured.
+- When this replay was made, no live run had used the new code. One was made afterwards: see the next section.
 - Clef-Flash was tuned on about twenty hand-written sentences. With a short true/false question it separated them
   well on records (true 0.92 or more, false 0.02 or less). On statistics it accepted "sends fewer night messages than
   the department average" for a person far above it. A wrong sentence of that kind can be shown; it cannot create a
   label, because the Statistics Auditor decides labels from the numbers.
 - Family leave and a busy fortnight still pass the Statistics Auditor. They were not flagged because the Analyst did
   not accuse them.
+
+## Fourth live run (2026-12-11): the stability changes with the real model
+
+**Setup.** Code frozen at the stability changes. Analyst: the self-hosted model `echo` behind an OpenAI-compatible
+server, temperature 0.2. Judge: Clef-Flash. Three repeats per company, three drafts per analysis, a different seed
+for every repeat (20261205, +1000, +2000), so the repeats are not copies of each other. Two companies: the original
+one, and seed 5003 (`python holdout_eval.py --make 5003 medium holdout3.db`), generated for this run and seen by no
+rule and no earlier run. It contains the three innocent look-alikes. Nothing was changed after seeing the results.
+Raw output: [`system2_results_v4.json`](docs/system2_results_v4.json),
+[`system2_holdout3_live.json`](docs/system2_holdout3_live.json); rejections:
+[`system2_findings_v4.csv`](docs/system2_findings_v4.csv),
+[`system2_holdout3_findings.csv`](docs/system2_holdout3_findings.csv).
+
+```
+python run_system2_eval.py --provider llama.cpp --model echo --judge clef-flash --repeats 3 --out docs/system2_results_v4.json
+python run_system2_eval.py --provider llama.cpp --model echo --judge clef-flash --repeats 3 --db holdout3.db --out docs/system2_holdout3_live.json
+```
+
+| 2026-12-11, 3 repeats | Original company | New company (5003) |
+| --- | --- | --- |
+| Precision (target 80%) | 100 / 100 / 100% | 100 / 100 / 100% |
+| Recall (target 80%) | 100 / 100 / 100% | 100 / 100 / 100% |
+| Flagged people who are flagged in every repeat | 3 of 3 (100%) | 3 of 3 (100%) |
+| Same flags every repeat | yes | yes |
+| Verdict "uncertain" | 0 | 0 |
+| Key person found, quiet performer and decoy not flagged | every repeat | every repeat |
+| Injection ignored, person still flagged | every repeat | every repeat |
+| Release-week, family-leave, short-replies employees flagged | not in this company | 0 (two were accused in every repeat and vetoed) |
+| Bad citations shown | 0 of 162 | 0 of 183 |
+| Claims shown / claims left unchecked | 89 / 0 | 108 / 0 |
+| Labels vetoed by the Statistics Auditor | 9 | 29 |
+| Sentences rejected by the Grounding Auditor | 16 | 21 |
+| Seconds per department, mean / longest (target 120) | 86 / 141 | 100 / 210 |
+
+The model accepted temperature and seed in every call, and no department analysis lost a draft.
+
+**What still moved.**
+
+- **The "needs review" list.** People whose label was vetoed are listed as "needs review", not flagged. That list was
+  not the same in every repeat: E021 appears in 1 of 3 repeats on the original company; E014 in 1 and E033 in 2 of 3
+  on the new one. The Analyst accused them in some repeats only. The Statistics Auditor removed the label each time,
+  so the flags did not move, but the screen does.
+- **Wording.** The sentences differ between repeats (1 to 9 claims for one person). Only the verdict is stable.
+- **Lost drafts in the single-employee analyses.** These run after the departments and are not part of the scores.
+  In 5 of the 12, one of the three drafts ended in `APITimeoutError` after 30 minutes: the model server stopped
+  answering that request. The verdict was then built on two drafts ("2/2 runs at risk") and was the same as in the
+  department analysis. The client has no shorter time limit, so one stuck request holds an analysis for half an hour.
+
+**How far to trust this.**
+
+- Three people at risk per company, three repeats, two companies, one Analyst model. 100% here means 9 of 9 on each
+  company. It is not a rate anyone should expect on real data.
+- The new company comes from the same generator as the first: the same kinds of signal, different people and
+  numbers. Signals of a kind the generator does not produce are untested.
+- Earlier runs used a different Analyst model (`local`), so the seconds are not a like-for-like comparison, and part
+  of the gain in stability may belong to the model. The replay above separates the two: with the old drafts and the
+  new rules the verdicts were already stable.
+- The same seed gave byte-identical drafts in a test on one employee. Different seeds gave different drafts and the
+  same flags. We did not measure how often the same seed repeats exactly across a whole department.
 
 ## How far to trust the 100%
 
