@@ -172,6 +172,7 @@ python run_system2_eval.py --db holdout.db --out docs/system2_holdout_live.json
 
 | Member | Main responsibilities | Contribution (%) |
 | --- | --- | --- |
-| Member 1 (name) | | |
-| Member 2 (name) | | |
-| Member 3 (name) | | |
+| 沈昱安 | | |
+| 張禹凡 | | |
+| 林玟瑄 | | |
+| 姜彥竹 | | |

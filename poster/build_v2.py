@@ -61,7 +61,8 @@ ICONS = {
 
 def icon_svg(name, size_mm, color, sw=1.8):
     """Icon as an inline <svg> element for HTML."""
-    return (f'<svg viewBox="0 0 24 24" width="{size_mm}mm" height="{size_mm}mm" fill="none" stroke="{color}" '
+    return (f'<svg class="ico" data-icon="{name}" data-color="{color}" data-sw="{sw}" '
+            f'viewBox="0 0 24 24" width="{size_mm}mm" height="{size_mm}mm" fill="none" stroke="{color}" '
             f'stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" style="color:{color}">'
             f'{ICONS[name]}</svg>')
 
@@ -69,7 +70,8 @@ def icon_svg(name, size_mm, color, sw=1.8):
 def icon_at(name, cx, cy, size, color, sw=1.8):
     """Icon placed inside an SVG drawn in mm."""
     s = size / 24
-    return (f'<g transform="translate({cx - size / 2},{cy - size / 2}) scale({s})" fill="none" stroke="{color}" '
+    return (f'<g class="ico" data-icon="{name}" data-color="{color}" data-sw="{sw}" '
+            f'transform="translate({cx - size / 2},{cy - size / 2}) scale({s})" fill="none" stroke="{color}" '
             f'stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" style="color:{color}">{ICONS[name]}</g>')
 
 
@@ -275,7 +277,7 @@ section {{ padding: 0 10mm; }}
 h2 {{ display: flex; align-items: center; gap: 2.5mm; font-size: 17pt; color: {TEAL}; margin: 4mm 0 2.5mm; }}
 h2 .n {{ width: 8mm; height: 8mm; border-radius: 50%; background: {TEAL}; color: #fff; font-size: 12pt;
         display: flex; align-items: center; justify-content: center; }}
-h2::after {{ content: ""; flex: 1; height: 0.5mm; background: {LINE}; }}
+h2 .rule {{ flex: 1; height: 0.5mm; background: {LINE}; }}
 .lab {{ font-size: 9pt; font-weight: 700; color: {MUTED}; text-transform: uppercase; letter-spacing: .5pt;
        margin-bottom: 1.5mm; }}
 .flow {{ display: flex; align-items: center; gap: 2.5mm; }}
@@ -345,7 +347,7 @@ def page(team: dict) -> str:
 </header>
 
 <section>
-  <h2><span class="n">1</span>Problem &amp; Core Pain Points</h2>
+  <h2><span class="n">1</span>Problem &amp; Core Pain Points<span class="rule"></span></h2>
   <div class="s1">
     <div>
       <div class="lab">One month of a 50-person company</div>
@@ -365,12 +367,12 @@ def page(team: dict) -> str:
 </section>
 
 <section class="arch">
-  <h2><span class="n">2</span>MCP System Architecture</h2>
+  <h2><span class="n">2</span>MCP System Architecture<span class="rule"></span></h2>
   {architecture()}
 </section>
 
 <section>
-  <h2><span class="n">3</span>System Highlights &amp; QR Code</h2>
+  <h2><span class="n">3</span>System Highlights &amp; QR Code<span class="rule"></span></h2>
   <div class="s3">
     <div class="shot"><img src="{(HERE / "ui_screenshot_1211.png").as_uri()}" alt="System 2 result card">
       <div class="cap">System 2 page · live run 2026-12-11</div></div>
@@ -402,6 +404,8 @@ def main():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         source = Path(tmp) / "poster.html"
         source.write_text(page(team), encoding="utf-8")
+        if "--html" in sys.argv:   # the page itself, for poster/export_pptx.py
+            Path(sys.argv[sys.argv.index("--html") + 1]).write_text(page(team), encoding="utf-8")
         render(browser, source, Path(tmp) / "profile", pdf, b"%%EOF", "--no-pdf-header-footer", f"--print-to-pdf={pdf}")
         if "--preview" in sys.argv:
             png = Path(sys.argv[sys.argv.index("--preview") + 1]).resolve()
