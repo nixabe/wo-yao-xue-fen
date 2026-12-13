@@ -24,25 +24,24 @@ The data is a **synthetic** company with six planted cases (`generate_data.py`, 
 | --- | --- | --- |
 | How | One prompt, one answer | MCP servers, an analyst agent, auditor agents, three runs compared |
 | Verification | None | Every claim checked; rejected items and disagreement are shown |
-| Precision of at-risk flags | 27–60% | 75–100% (below the 80% target in 2 of 6 rounds) |
-| Recall | 100% | 33–100% (below the 80% target in some rounds) |
-| Bad citations shown | 4–9 per round | 0 of 513 |
-| Seconds per department | 92–97 | 152 average (misses the 120 s target) |
+| Precision of at-risk flags | 27–60% | 100% in all 6 rounds (target 80%) |
+| Recall | 100% | 100% in all 6 rounds (target 80%) |
+| Bad citations shown | 4–9 per round | 0 of 345 |
+| Seconds per department | 92–97 | 86 and 100 on average (target 120; slowest 141 and 210) |
+| Analyst prompt size | 41k–107k characters | 6k–18k characters, 73–88% smaller |
 
-System 2 was measured on 2026-12-05 with a self-hosted OpenAI-compatible model on two synthetic companies, three
-rounds each (System 1 on the first one only). People it missed were still listed as "uncertain".
-
-**After the stability changes (live run of 2026-12-11):** precision 100% and recall 100% in all 6 rounds, on the
-original company and on a new one that no rule had seen. The same people were flagged in every round (before: 33–75%
-of them), nobody ended as "uncertain", 0 of 345 citations shown were bad, and a department took 86 and 100 seconds on
-average. Analyst: self-hosted `echo`; judge: Clef-Flash; a different seed in every round. Small numbers: three people
-at risk per company. The "needs review" list still changed between rounds, and 5 of 12 single-employee analyses lost
-one draft to a server timeout. See
+System 2 was measured live on 2026-12-11 on two synthetic companies, three rounds each: the original one, and a new
+one that no rule had seen. Analyst: the self-hosted model `echo`; judge: Clef-Flash; a different seed in every round.
+The same people were flagged in every round and nobody ended as "uncertain". System 1 was measured on the first
+company only. See
 [the verification log](VERIFICATION_LOG.md#fourth-live-run-2026-12-11-the-stability-changes-with-the-real-model).
 
-**Read with care:** the table above is the live run of 2026-12-05, where results varied between runs. On the company the rules had never seen, an innocent employee who worked
-late for one release was flagged in 2 of 3 rounds; on the first company, some real cases ended as "uncertain". The
-auditor thresholds were chosen on the first company. Details:
+**Read with care:** each company has only three people at risk, so 100% means 9 of 9, and both companies come from
+the same generator. The auditor thresholds were chosen on the first company. The "needs review" list still changed
+between rounds, and 5 of 12 single-employee analyses lost one draft to a server timeout. Part of the speed and
+stability gain may come from the Analyst model, which changed after the earlier runs. Before the stability changes
+(live run of 2026-12-05) results varied between runs: precision 75–100%, recall 33–100%, 152 s per department, and an
+innocent employee who worked late for one release was flagged in 2 of 3 rounds. Details:
 [verification log](VERIFICATION_LOG.md#third-live-run-2026-12-05-giving-the-judge-what-it-lacked), [final report](docs/final_report.md).
 
 ## MCP module architecture

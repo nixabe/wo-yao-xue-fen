@@ -7,7 +7,7 @@
 - **System 1（期中基準）**：一個 prompt 丟進去，一個答案拿回來，沒有工具，也沒有驗證。**刻意保持陽春**，用來展示 AI 會出什麼錯。
 - **System 2（期末）**：資料放在 3 個 MCP 伺服器後面，分析代理起草、審核代理逐條查核、多次執行互相比對。
 
-期末文件：[Final Report](docs/final_report.md)、[Verification Log v2.0 與反思日誌](docs/verification_log_v2.0.md)、[繳交清單與問答準備](docs/demo_and_defense.md)、[擺攤講稿](docs/pitch_script.md)。
+期末文件：[Final Report](docs/final_report.md)、[Verification Log v2.0 與反思日誌](docs/verification_log_v2.0.md)、[繳交清單與問答準備](docs/demo_and_defense.md)、擺攤講稿（[中文](docs/poster_tour_script.zh-TW.md)、[English](docs/poster_tour_script.en.md)）。
 
 ## 檔案
 

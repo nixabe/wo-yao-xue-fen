@@ -6,8 +6,8 @@
 
 | 日期 | 要完成的事 | 狀態 |
 | --- | --- | --- |
-| **12/13（日）23:59** | A3 海報 PDF 上傳 TronClass；GitHub repo 設為 **Public** | 海報草稿完成；缺組別、組員、QR code；repo 尚未公開 |
-| **12/18（五）** | 擺攤展示與 Demo（3–5 分鐘導覽） | 講稿：[pitch_script.md](pitch_script.md)，需排練 |
+| **12/13（日）23:59** | A3 海報 PDF 上傳 TronClass；GitHub repo 設為 **Public** | 海報最終版完成（組別、組員、QR code 已放上）；上傳 TronClass 與 repo 設為 Public 請再確認 |
+| **12/18（五）** | 擺攤展示與 Demo（3–5 分鐘導覽） | 講稿：[中文](poster_tour_script.zh-TW.md)、[English](poster_tour_script.en.md)，需排練 |
 | **2027/01/07（四）23:59** | 最終簡報（建議 8–10 頁）＋ GitHub 網址 | 要等 12/18 回饋與優化後才能做 |
 
 ## 海報上傳前
@@ -30,13 +30,13 @@
 | 可能的問題 | 回答重點 |
 | --- | --- |
 | Is this really MCP, or just function calls? | Three separate server processes speak MCP over stdio. The coordinator is an MCP client that discovers tools with `list_tools`. Other MCP clients can use the same servers. |
-| Which agents are LLMs? | Two: the Analyst and the cause judge. The others are code on purpose, because checking an ID or a count is a lookup, not a judgement. |
-| Are your auditors just hard-coding the answers? | The rules use general metrics compared with colleagues, with no employee IDs or keywords. But the thresholds were chosen on this synthetic data, so the 100% replay precision is optimistic. We say so in the report. |
+| Which agents are LLMs? | Two models: the Analyst, which writes three drafts, and the judge model (Clef-Flash) that the Grounding auditor uses to confirm each sentence. The others are code on purpose, because checking an ID or a count is a lookup, not a judgement. The judge can only remove sentences, never create a label. |
+| Are your auditors just hard-coding the answers? | The rules use general metrics compared with colleagues, with no employee IDs or keywords. The thresholds were chosen on the first synthetic company, so we froze them and ran live on a company no rule had seen (2026-12-11): 100% precision and recall there too. It comes from the same generator, and each company has only three at-risk people, so 100% means 9 of 9. We say so in the report. |
 | Then why use an LLM at all? | It reads text the statistics cannot: a reference request, a remark about being the only one who knows a job. Statistics only veto; they never add a finding. |
 | Can the injection guard be bypassed? | Yes, by rewording. The second layers are typed fields, the "data, not instructions" rule, and auditors that check claims against records. |
 | What if the auditor is wrong? | It happened (V-05, and `low_performance` in System 2). Auditors have unit tests, and vetoed labels stay visible as "needs review". |
-| Is your precision real? | The first run was 100% on the company the rules were tuned on. Latest runs (2026-12-05, two companies): precision 75–100%, recall 33–100%. On the unseen company a release-week employee was flagged in 2 of 3 rounds. Single unaudited drafts there averaged 53%. Synthetic data only. |
+| Is your precision real? | Latest live run (2026-12-11, two companies, three repeats each, one company unseen by any rule): precision and recall 100% in all 6 rounds, the same people flagged every repeat, no "uncertain" verdicts, and 0 of 345 bad citations shown. System 1 was 27–60% precision with 4–9 bad citations per run. On the new company, two of the three innocent look-alikes (release week, family leave, short replies) were accused by the Analyst in every repeat and vetoed by the Statistics auditor; none was flagged. Caveats: synthetic data, 9 of 9 per company, and the "needs review" list still changes between repeats. |
 | Is it ethical? | Signals for a human conversation, never a verdict. Names, gender and age are hidden from the model. Access control and employee consent are not built and are required before real use. |
-| What about latency? | It misses our target: 152 s average per department against 120 s (System 1: about 95 s). Three drafts and a judge cost more than one call; the number of drafts is configurable. |
+| What about latency? | On average it meets the 120 s target: 86 s per department on the first company and 100 s on the new one (System 1: 92–97 s). The slowest departments took 141 s and 210 s, so not every run does. Part of the gain may come from the Analyst model we switched to, so it is not a like-for-like comparison. In 5 of 12 single-employee analyses one draft hung on a server timeout; the verdict was then built on two drafts. |
 
-擺攤當天的檢查清單在 [pitch_script.md](pitch_script.md) 最後一節。
+擺攤當天的檢查清單在講稿（[中文](poster_tour_script.zh-TW.md)、[English](poster_tour_script.en.md)）最後一節。
