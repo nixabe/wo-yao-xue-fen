@@ -7,7 +7,7 @@
 | 日期 | 要完成的事 | 狀態 |
 | --- | --- | --- |
 | **12/13（日）23:59** | A3 海報 PDF 上傳 TronClass；GitHub repo 設為 **Public** | 海報最終版完成（組別、組員、QR code 已放上）；上傳 TronClass 與 repo 設為 Public 請再確認 |
-| **12/18（五）** | 擺攤展示與 Demo（3–5 分鐘導覽） | 講稿：[中文](poster_tour_script.zh-TW.md)、[English](poster_tour_script.en.md)，需排練 |
+| **12/18（五）** | 擺攤展示與 Demo（3–5 分鐘導覽） | 需排練 |
 | **2027/01/07（四）23:59** | 最終簡報（建議 8–10 頁）＋ GitHub 網址 | 要等 12/18 回饋與優化後才能做 |
 
 ## 海報上傳前
@@ -38,5 +38,3 @@
 | Is your precision real? | Latest live run (2026-12-11, two companies, three repeats each, one company unseen by any rule): precision and recall 100% in all 6 rounds, the same people flagged every repeat, no "uncertain" verdicts, and 0 of 345 bad citations shown. System 1 was 27–60% precision with 4–9 bad citations per run. On the new company, two of the three innocent look-alikes (release week, family leave, short replies) were accused by the Analyst in every repeat and vetoed by the Statistics auditor; none was flagged. Caveats: synthetic data, 9 of 9 per company, and the "needs review" list still changes between repeats. |
 | Is it ethical? | Signals for a human conversation, never a verdict. Names, gender and age are hidden from the model. Access control and employee consent are not built and are required before real use. |
 | What about latency? | On average it meets the 120 s target: 86 s per department on the first company and 100 s on the new one (System 1: 92–97 s). The slowest departments took 141 s and 210 s, so not every run does. Part of the gain may come from the Analyst model we switched to, so it is not a like-for-like comparison. In 5 of 12 single-employee analyses one draft hung on a server timeout; the verdict was then built on two drafts. |
-
-擺攤當天的檢查清單在講稿（[中文](poster_tour_script.zh-TW.md)、[English](poster_tour_script.en.md)）最後一節。
