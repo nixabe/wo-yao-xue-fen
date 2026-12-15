@@ -592,7 +592,8 @@ def consistency_checker(runs: list) -> list:
             "risk_types": types,
             "status": status,
             "votes": f"{risk_votes}/{n} runs at risk",
-            "summary": " ".join(c["text"] for c in claims if not is_causal(c))[:600]
+            # Whole sentences only: a fixed character cut ended the text mid-sentence.
+            "summary": " ".join(c["text"] for c in claims if not is_causal(c))
                        or "No claim survived verification.",
             "reason": " ".join(causes) if causes else "Reason unknown: no record states a cause.",
             "claims": claims,

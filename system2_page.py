@@ -7,6 +7,7 @@ import streamlit as st
 import analysis as A
 import llm
 import ui
+from system2.agents import is_causal
 from system2.chat import Chat
 from system2.coordinator import analyze_sync
 from ui import chip, chips, esc
@@ -57,7 +58,11 @@ def _employee_card(item: dict, names: dict):
         ui.show(f'<div class="who">{ui.avatar(names.get(eid, "?"), eid)}'
                 f'<div class="nm"><b>{esc(names.get(eid, "Unknown"))}</b><span>{esc(eid)}</span></div>'
                 f'{chips(badges)}</div>')
-        ui.show(f'<p class="summary">{esc(item["summary"])}</p>')
+        points = [c["text"] for c in item.get("claims", []) if not is_causal(c)]
+        if points:  # one verified sentence per line, so a reader can scan them
+            ui.show('<ul class="summary">' + "".join(f"<li>{esc(p)}</li>" for p in points) + "</ul>")
+        else:
+            ui.show(f'<p class="summary">{esc(item["summary"])}</p>')
         ui.show(f'<p class="summary"><b>Why:</b> {esc(item["reason"])}</p>')
         if item["status"] == "uncertain":
             st.warning("The runs disagree. Do not act on this without checking the records yourself.")

@@ -291,6 +291,8 @@ hr{border-color:var(--line)!important}
 .who .nm b{font-size:var(--t-base);font-weight:700;letter-spacing:var(--tr-ui)}
 .who .nm span{font-size:var(--t-xs);color:var(--muted);font-family:var(--font-mono)}
 .stApp p.summary{margin:var(--s-3) 0 var(--s-2);color:var(--text);line-height:1.7;font-size:var(--t-base);text-wrap:pretty}
+.stApp ul.summary{margin:var(--s-3) 0 var(--s-2);padding-left:var(--s-5);color:var(--text);line-height:1.6;font-size:var(--t-base)}
+.stApp ul.summary li{margin:0 0 var(--s-1);text-wrap:pretty}
 .profile{display:flex;align-items:center;gap:var(--s-4);padding:var(--s-4) var(--s-5);margin-bottom:var(--s-4);flex-wrap:wrap}
 .profile .nm b{display:block;font-size:var(--t-xl);font-weight:700;letter-spacing:var(--tr-title);line-height:1.15}
 .profile .nm span{color:var(--muted);font-size:var(--t-sm)}
