@@ -16,6 +16,7 @@
 | `generate_data.py` | 產生虛擬公司資料，存到 `data/company.db`（SQLite） |
 | `app.py` | Streamlit 網頁（主程式） |
 | `system2_page.py` | 網頁的 System 2 Demo 分頁 |
+| `hr_page.py`、`hr_playbook.py` | HR 工作台頁面；建議行動、追蹤紀錄、預設載入的實測結果 |
 | `mcp_servers/` | 3 個 MCP 伺服器：`records_server.py`（紀錄，匿名化＋擋注入）、`analytics_server.py`（統計與部門基準）、`log_server.py`（驗證紀錄） |
 | `system2/` | `coordinator.py`（協調器）、`agents.py`（各代理）、`hub.py`（MCP client）、`chat.py`（支援工具呼叫的 LLM 對話） |
 | `tests/` | System 2 的自動測試（不需要 API 金鑰） |
@@ -58,9 +59,20 @@ llama-server -m your-model.gguf -c 32768 --port 8080
 
 **費用提醒**：分析一個部門大約要送出 1 萬到 2.7 萬個 token，「Analyze all 5 departments」一次約 9 萬個 token。建議開發時使用便宜的模型（mini、flash、haiku 等級）。
 
-## System 2 怎麼用
+## HR 工作台（打開 app 的第一頁）
 
-1. 在側欄選好模型（和 System 1 共用設定），打開頂部的 **5 · System 2 Demo**（視窗窄時收在「2 more」裡）。
+側欄最上方可以切換 **English／繁體中文**：HR 工作台、側欄與導覽會跟著切換；研究頁面和 AI 寫的句子、紀錄原文維持英文。
+
+頂部導覽分成兩區：**HR workspace** 是給 HR 用的產品；**Research & evaluation** 是研究與評估頁面（原本的 1–5 頁）。
+
+- **Overview**：先看部門層級的平均（晚下班、深夜訊息、事假、回覆長度，各自和全公司比），再看待追蹤名單：有風險的人、關鍵人物、以及需要人工判斷的案例。預設載入 2026-12-11 的實測結果，不需要模型或金鑰就能瀏覽。
+- **Department review**：每人一張卡片，只顯示通過審核的句子、背後的紀錄、依風險類型的建議行動（例如留任面談、調整工作量、指定第二位負責人），以及追蹤表單。按 **Run a new analysis** 會用側欄的模型重新跑 System 2。
+- **Follow-ups**：每個人的處理狀態、負責人、下次檢查日期與紀錄；逾期會提示；可下載 CSV。存在 `data/followups.json`，不會進 repo。
+- **Data & privacy**：可以設定新的分析不讀私訊（MCP 伺服器根本不會載入私訊）；列出分析結果可以和不可以用在哪裡，以及哪些保護措施已做、哪些還沒做。
+
+## System 2 怎麼用（研究頁面）
+
+1. 在側欄選好模型（和 System 1 共用設定），打開頂部 **Research & evaluation** 底下的 **5 · System 2 Demo**。
 2. 選部門或單一員工，設定要比對的執行次數（預設 3），按 **Analyze with System 2**。
 3. 看每位員工的狀態：`confirmed`（各次一致）、`uncertain`（各次不一致）、`needs review`（標籤被統計審核否決）、`no risk`。展開可以看通過查證的證據、被否決的內容和原因。
 4. 頁面下方可以看每一次 MCP 工具呼叫、給模型的上下文、審核前的原始回覆。

@@ -87,8 +87,20 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The app opens at `http://localhost:8501`. Choose a provider in the sidebar, then open page
-**5 · System 2 Demo**, pick a department or one employee and press **Analyze with System 2**.
+The app opens at `http://localhost:8501`, in the **HR workspace**:
+
+| Page | What HR does there |
+| --- | --- |
+| **Overview** | Team averages first (late check-outs, night messages, personal leave, reply length, each against the company), then the follow-up queue: people at risk, key people, and cases the checks left for a human. Opens with the saved live run of 2026-12-11, so no model or key is needed to look around. |
+| **Department review** | One card per person: only the sentences the auditors confirmed, the records behind them, suggested next steps for each signal (for example a stay interview, rebalancing work, a second owner for a system) and a follow-up form. **Run a new analysis** runs System 2 with the model chosen in the sidebar. |
+| **Follow-ups** | Status, owner, next check date and notes for each person; overdue items are flagged; CSV download. Stored in `data/followups.json`, which is not committed. |
+| **Data & privacy** | A switch to leave private messages out of new analyses (the MCP servers then never load them), what results may and may not be used for, and which safeguards exist and which do not. |
+
+Choose **English** or **繁體中文** at the top of the sidebar: the HR workspace, sidebar and navigation follow it; the research pages and the AI's own sentences stay in English.
+
+The research pages (problem, System 1, flaw diagnosis, architecture, System 2 demo with KPIs) are under
+**Research & evaluation**. On **5 · System 2 Demo**, pick a department or one employee and press
+**Analyze with System 2** to see every MCP call, the raw drafts and the scorecard.
 
 **API keys:** type the key in the sidebar, or set an environment variable listed in [`.env.example`](.env.example).
 Never commit real keys.
@@ -146,6 +158,7 @@ python run_system2_eval.py --db holdout.db --out docs/system2_holdout_live.json
 | Path | Contents |
 | --- | --- |
 | `app.py`, `system2_page.py`, `ui.py` | Streamlit interface |
+| `hr_page.py`, `hr_playbook.py` | HR workspace pages; suggested next steps, follow-up records, the saved run it opens with |
 | `mcp_servers/` | The three MCP servers |
 | `system2/` | MCP client, coordinator, agents, tool-calling chat, Clef-Flash judge |
 | `analysis.py`, `llm.py` | System 1 and shared scoring |
@@ -163,7 +176,8 @@ python run_system2_eval.py --db holdout.db --out docs/system2_holdout_live.json
 - A reworded injection can get past the pattern guard.
 - Synthetic data only. Innocent look-alikes (family leave, release week) pass the Statistics Auditor.
 - Latency is above target.
-- No access control or employee consent process. Both are required before any real use.
+- No access control, view log, retention limit or employee consent process. All are required before any real use.
+- The suggested next steps are a fixed playbook per signal, not advice written for the person.
 
 ## Member contributions
 

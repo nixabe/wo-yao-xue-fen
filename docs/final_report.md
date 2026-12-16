@@ -3,7 +3,7 @@
 **Course:** AI Language Model System Integration (Fall 2026) · **Domain:** Business & Enterprise Agents
 **Team:** _(add names and student IDs)_ · **Repository:** https://github.com/nixabe/wo-yao-xue-fen
 
-> **中文摘要：** 本報告說明 System 2：三個 MCP 伺服器、一個分析代理加上多個審核代理、一個協調器，以及上下文管理規格。第 7 節含 2026-12-02 用真實模型的實測結果：精確率與召回率三輪都是 100%，但延遲沒有達標（平均 156 秒，目標 120 秒），也有錯誤敘述通過審核（見 7.3）。之後補上 MCP Resources 與新的查核（7.4），並用沒調過門檻的新資料評估（7.5）：真實個案大多保得住，但擋不下「家人住院請假」這類看起來很像的無辜者。7.2 是修改前的實測；7.6 是修改後（12/4）的實測：精確率仍 100%，但召回率降到 33–100%。7.7 是目前版本（12/5）：精確率 75–100%、召回率 33–100%，有一位趕上線的無辜員工被誤判；把缺的資訊補給裁判後，同一批草稿的判定結果幾乎沒變。
+> **中文摘要：** 本報告說明 System 2：三個 MCP 伺服器、一個分析代理加上多個審核代理、一個協調器，以及上下文管理規格。第 7 節含 2026-12-02 用真實模型的實測結果：精確率與召回率三輪都是 100%，但延遲沒有達標（平均 156 秒，目標 120 秒），也有錯誤敘述通過審核（見 7.3）。之後補上 MCP Resources 與新的查核（7.4），並用沒調過門檻的新資料評估（7.5）：真實個案大多保得住，但擋不下「家人住院請假」這類看起來很像的無辜者。7.2 是修改前的實測；7.6 是修改後（12/4）的實測：精確率仍 100%，但召回率降到 33–100%。7.7 是目前版本（12/5）：精確率 75–100%、召回率 33–100%，有一位趕上線的無辜員工被誤判；把缺的資訊補給裁判後，同一批草稿的判定結果幾乎沒變。第 9 節說明為什麼用 AI、新穎之處、員工被監視的疑慮與隱私（多數保護措施尚未實作），以及發現風險後組織該怎麼做。
 
 ## 1. Problem
 
@@ -355,7 +355,75 @@ Adopting it after seeing these data would be tuning on them.
 - Causal claims are detected by a word list plus the Analyst's own tag.
 - Free-form questions about an employee still go through System 1; System 2 returns structured assessments only.
 
-## 9. Run it
+## 9. Why AI, what is new, and responsible use
+
+This section answers questions the earlier sections leave open. Items marked **not built** are design requirements for real use, not features of this prototype.
+
+### 9.1 Why AI, and why not something simpler
+
+| Alternative | What it gives | Why it is not enough here |
+| --- | --- | --- |
+| Rules and dashboards (overtime, leave, ticket counts) | That a number changed | Not why. Family leave and job hunting both raise personal leave; a release week and burnout both raise late check-outs. |
+| Engagement surveys | What people choose to say, once or twice a year | Too slow for early warning, and someone preparing to leave rarely says so. |
+| A supervised attrition model (score per person) | A probability | Needs a history of who left; a 50-person company has too few departures to train on. A score without reasons cannot be checked or discussed. |
+| A manager reading everything | Full understanding | 4,232 records a month, about 5.9 hours (section 1), and the reader's own bias. |
+
+The information that separates these cases is in free text: a reference request, a remark about being the only one who knows a system. Reading that text and citing it is what a language model adds. A language model alone is not reliable, though: System 1 reached 27–60% precision (section 2). So the work is split:
+
+- **The LLM proposes and explains**, with every sentence tied to a record ID that HR can open.
+- **Code checks and vetoes.** The statistics rules can remove a label but never add one (section 4).
+- **A human decides** what, if anything, to do.
+
+Honest limit: in our runs the Analyst still accused innocent look-alikes, and the statistics veto, not the model's reading, kept them off the list (sections 7.5 and 8). Telling them apart from the text is the part the LLM should do but does not yet do reliably.
+
+### 9.2 What is new
+
+1. **AI auditing AI, per sentence.** Typical attrition tools output one score. Here an Analyst drafts three times, auditors check every citation, sentence and label, and disagreement becomes "uncertain, needs human review" instead of a confident answer.
+2. **Safety in the architecture, not in the prompt.** Anonymization and injection quarantine run inside the MCP server, so no agent or future client can skip them (section 6).
+3. **Evidence first.** Each claim links to the record it rests on; motives the records do not state are removed, because a made-up reason is worse than none in a stay interview.
+4. **Published failures.** The Verification Logs and section 7.3 list what still goes wrong, including wrong statements that passed the audit.
+
+### 9.3 Will employees feel watched, and could that raise attrition?
+
+Yes, this is the largest risk of the idea. If people believe their messages are read to judge them, trust drops, people write for the system instead of for colleagues, and the records stop meaning anything. A tool meant to reduce attrition could raise it. The prototype does not address this; real use would need at least:
+
+- **Transparency.** Employees are told before any analysis what data is read, for what purpose, and who sees results. No silent monitoring. **Not built.**
+- **Purpose limitation.** Results are used only to offer support. Written policy forbids using them in performance reviews, promotion, pay or dismissal decisions. The `low_performance` label in particular must lead to a "what is blocking you?" conversation, not a file entry. The Data & privacy page states these limits and the playbook never suggests a disciplinary step, but a company policy cannot be enforced by the software.
+- **Narrower data.** By default the model gets direct messages first (section 5). Real use should exclude private messages, or include them only with the employee's opt-in, and keep to public channels, tickets and attendance. **Partly built:** a switch on the Data & privacy page starts the MCP servers without direct messages, so no tool, statistic or citation can use them (tested). Per-employee opt-in is not built, and the measured results include direct messages.
+- **Team before individual.** The Overview page shows department averages against the company before the list of names. **Built**; individual cards are still visible to anyone who can open the app (no access control).
+- **Measure the side effect.** Pilot in one department and track trust and engagement, not only attrition, before wider use.
+
+### 9.4 Ethics and privacy
+
+| Principle | Status |
+| --- | --- |
+| Data minimisation: the model sees IDs, not names, gender or age | Built (section 6). Tenure, title, skills and writing style can still act as proxies. |
+| Fairness: same result when gender and age are swapped | Tested on System 1 only, 6 / 6 pairs ([v1.0](verification_log_v1.0.md)); small sample. System 2 has an automated test that the model's context holds no name, gender or age, not a repeated swap test. |
+| Human decision: the output is a signal, never a verdict | Built into the output wording, the "needs review" state and the follow-up records. |
+| Private messages can be left out | Built as a switch for new analyses; not per employee. |
+| Role-based access: a manager sees only their own team | Not built (anyone with the app sees every department). |
+| Audit of who viewed whose results | Not built. |
+| Retention limit: results and extracted records deleted after a fixed period | Not built. |
+| Employees can see what was said about them and contest it | Not built. |
+| Legal basis and notice of purpose (Taiwan Personal Data Protection Act; under GDPR, a data protection impact assessment and limits on automated decisions, Art. 35 and 22) | Not assessed. |
+
+### 9.5 What the organisation does after a flag
+
+The system stops at "here is a signal and its evidence". What happens next is an organisational process, and it should be agreed before the tool is switched on. A suggested playbook:
+
+| Signal | Suggested response |
+| --- | --- |
+| `attrition` | The direct manager holds a stay interview: ask what would make the person stay, without saying a system flagged them and without accusing. Review pay, growth, role fit, and internal transfer. |
+| `burnout` | Rebalance workload, review overtime and on-call, encourage leave, offer the employee assistance programme. Check whether the cause is one person or the team. |
+| `key_person` | Knowledge transfer: documentation, pairing, a second owner for the system, succession planning. This reduces risk without involving the person's motives at all. |
+| `low_performance` | A supportive check-in on blockers, tools, training and health. Never a disciplinary step on this signal alone. |
+| "Needs review" | No action until a human has read the cited records. |
+
+Rules for every response: a person decides, never the tool; nobody is penalised because of a flag; outcomes are recorded so the organisation can learn which responses help; and patterns across a team (for example, burnout clustered under one manager) go to management as an organisational problem, not as a list of names.
+
+**In the app (HR workspace, added 2026-12-17):** each person card shows these steps for its confirmed signals, with what to avoid, and a follow-up form (status, owner, next check date, notes with history). The steps are a fixed playbook per signal (`hr_playbook.py`), not advice written for the person, and follow-ups are stored in a local file.
+
+## 10. Run it
 
 ```bash
 pip install -r requirements.txt
