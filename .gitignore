@@ -5,3 +5,4 @@ data/verification_log.csv
 .env.*
 !.env.example
 holdout*.db
+data/followups.json

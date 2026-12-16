@@ -138,10 +138,12 @@ async def _log_findings(hub, label, events, merged, failed_runs):
 
 
 async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis", log: bool = True,
-                  seed: int = A.BASE_SEED, judge=None) -> dict:
+                  seed: int = A.BASE_SEED, judge=None, direct_messages: bool = True) -> dict:
+    """direct_messages=False starts the servers without private messages: they are never loaded, so neither the
+    model, the statistics nor the evidence can use them."""
     started = time.time()
     ids = list(dict.fromkeys(ids))
-    async with ToolHub() as hub:
+    async with ToolHub(env={"TALENT_EXCLUDE_DIRECT": "0" if direct_messages else "1"}) as hub:
         events = await A.injection_guard(hub, ids)
         context, stats, baselines, judge_context = await A.build_context(hub, ids)
         prompt = A.ANALYST_TASK + "\n\n" + context
@@ -183,6 +185,7 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
             "failed_runs": failed,
             "tools_unavailable": tools_unavailable,
             "judge": getattr(judge, "name", "same model as the Analyst"),
+            "direct_messages": direct_messages,
             "sampling": {"seed": seed, "analyst_temperature": A.ANALYST_TEMPERATURE,
                          "judge_temperature": A.JUDGE_TEMPERATURE, "ignored_by_model": sampling_ignored},
             "seconds": round(time.time() - started, 1),

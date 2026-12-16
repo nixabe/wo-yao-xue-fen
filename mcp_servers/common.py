@@ -5,6 +5,8 @@ Three rules are enforced here, once, so that no tool can forget them:
   1. The database is opened read-only, and the ground_truth table (the answer key) is never read.
   2. Every person's name is replaced by their employee ID; gender and age are never returned.
   3. Instruction-like text (prompt injection) is withheld and reported, never passed on as data.
+A fourth rule is HR's choice: with TALENT_EXCLUDE_DIRECT=1, private (direct) messages are not loaded at all, so
+no tool, statistic or citation can use them.
 """
 import os
 import re
@@ -47,6 +49,10 @@ def db_path() -> Path:
     return Path(os.environ.get("TALENT_DB_PATH") or ROOT / "data" / "company.db")
 
 
+def exclude_direct() -> bool:
+    return os.environ.get("TALENT_EXCLUDE_DIRECT") == "1"
+
+
 def _rows(con, sql: str) -> list:
     return [dict(r) for r in con.execute(sql)]
 
@@ -54,7 +60,7 @@ def _rows(con, sql: str) -> list:
 class Store:
     """All records of the company, anonymized and guarded, loaded once per server process."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, skip_direct: bool = False):
         if not path.exists():
             raise FileNotFoundError(f"Database not found: {path}. Run `python generate_data.py` first.")
         with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as con:
@@ -75,6 +81,8 @@ class Store:
 
         self.records, self.security_events = {}, []
         for m in messages:
+            if skip_direct and m["recipient_id"]:
+                continue
             self._add(m["message_id"], "message", m["sender_id"], m["recipient_id"], m["timestamp"],
                       m["text"], channel=m["channel"])
         for t in tickets:
@@ -123,9 +131,9 @@ class Store:
 
 
 @lru_cache(maxsize=4)
-def _load(path: str) -> Store:
-    return Store(Path(path))
+def _load(path: str, skip_direct: bool) -> Store:
+    return Store(Path(path), skip_direct)
 
 
 def store() -> Store:
-    return _load(str(db_path().resolve()))
+    return _load(str(db_path().resolve()), exclude_direct())

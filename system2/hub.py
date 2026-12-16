@@ -19,7 +19,7 @@ SERVERS = {
     "verification-log-server": "mcp_servers.log_server",
 }
 # The SDK starts servers with a minimal environment, so our own settings have to be passed on explicitly.
-PASS_THROUGH = ("TALENT_DB_PATH", "TALENT_LOG_PATH")
+PASS_THROUGH = ("TALENT_DB_PATH", "TALENT_LOG_PATH", "TALENT_EXCLUDE_DIRECT")
 
 
 class ToolFailed(RuntimeError):
@@ -29,7 +29,8 @@ class ToolFailed(RuntimeError):
 class ToolHub:
     """async with ToolHub() as hub:  await hub.call("analyst", "get_record", record_id="M00001")"""
 
-    def __init__(self):
+    def __init__(self, env: dict | None = None):
+        self._env = dict(env or {})   # settings for this analysis only, e.g. {"TALENT_EXCLUDE_DIRECT": "1"}
         self._stack = AsyncExitStack()
         self._owner = {}          # tool name -> (server name, client)
         self.schemas = {}         # tool name -> {name, description, input_schema}
@@ -40,6 +41,7 @@ class ToolHub:
     async def __aenter__(self):
         env = get_default_environment()
         env.update({k: os.environ[k] for k in PASS_THROUGH if os.environ.get(k)})
+        env.update(self._env)
         env["PYTHONIOENCODING"] = "utf-8"
         await self._stack.__aenter__()
         try:

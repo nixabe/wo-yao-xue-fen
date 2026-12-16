@@ -388,6 +388,27 @@ class Resilience(unittest.TestCase):
             analyze_sync(["E032"], broken, runs=2, log=False)
 
 
+class PrivateMessages(unittest.TestCase):                           # HR setting: leave direct messages out
+    def test_direct_messages_are_not_loaded_when_excluded(self):
+        store = common.Store(common.db_path(), skip_direct=True)
+        self.assertFalse([r for r in store.records.values() if r["recipient_id"]])
+        self.assertTrue([r for r in STORE.records.values() if r["recipient_id"]])
+
+    def test_the_model_never_sees_or_cites_a_direct_message(self):
+        dm = next(r for r in STORE.records.values() if r["sender_id"] == "E032" and r["recipient_id"]
+                  and not r["quarantined"])
+        draft = {"employees": [employee("E032", "high", ["attrition"],
+                                        claim("Asked a colleague privately.",
+                                              {"record_id": dm["record_id"], "quote": dm["text"][:40]}))]}
+        log = {}
+        result = analyze_sync(["E032"], factory([draft], log), runs=1, log=False, direct_messages=False)
+        self.assertFalse(result["direct_messages"])
+        self.assertNotIn('"to": "E', result["prompt"])
+        self.assertNotIn(dm["record_id"], result["prompt"])
+        cited = [e for item in result["employees"] for e in item["evidence"] if e["record_id"] == dm["record_id"]]
+        self.assertFalse(cited)
+
+
 class Units(unittest.TestCase):
     def test_department_mean_shown_to_the_model_is_accepted(self):   # found in the first live run
         stats = analytics_server._stats("E044")

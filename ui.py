@@ -155,6 +155,9 @@ hr{border-color:var(--line)!important}
 .sunk,[class*="st-key-tool"],[data-testid="stExpander"] details{background:var(--sunk);border:1px solid var(--line)!important;
   border-radius:var(--r-md)!important;box-shadow:none}
 [class*="st-key-card"],[class*="st-key-tool"]{padding:var(--s-5)!important;gap:var(--s-3)}
+/* the follow-up record on an HR person card: a compact sunk panel, not a full-width card inside the card */
+[class*="st-key-tool-follow"]{max-width:760px}
+[class*="st-key-tool-follow"] [data-testid="stForm"]{background:none;border:none!important;box-shadow:none;padding:0}
 [data-testid="stGraphVizChart"]{padding:var(--s-4);display:flex;justify-content:center;overflow:auto}
 [data-testid="stGraphVizChart"] svg{max-width:100%;height:auto}
 
