@@ -385,13 +385,16 @@ Honest limit: in our runs the Analyst still accused innocent look-alikes, and th
 
 ### 9.3 Will employees feel watched, and could that raise attrition?
 
-Yes, this is the largest risk of the idea. If people believe their messages are read to judge them, trust drops, people write for the system instead of for colleagues, and the records stop meaning anything. A tool meant to reduce attrition could raise it. The prototype does not address this; real use would need at least:
+Yes, this is the largest risk of the idea. If people believe their messages are read to judge them, trust drops, people write for the system instead of for colleagues, and the records stop meaning anything. A tool meant to reduce attrition could raise it. The HR workspace (added 2026-12-17) builds the safeguards into the tool itself, so they do not depend on a policy document alone:
 
-- **Transparency.** Employees are told before any analysis what data is read, for what purpose, and who sees results. No silent monitoring. **Not built.**
-- **Purpose limitation.** Results are used only to offer support. Written policy forbids using them in performance reviews, promotion, pay or dismissal decisions. The `low_performance` label in particular must lead to a "what is blocking you?" conversation, not a file entry. The Data & privacy page states these limits and the playbook never suggests a disciplinary step, but a company policy cannot be enforced by the software.
-- **Narrower data.** By default the model gets direct messages first (section 5). Real use should exclude private messages, or include them only with the employee's opt-in, and keep to public channels, tickets and attendance. **Partly built:** a switch on the Data & privacy page starts the MCP servers without direct messages, so no tool, statistic or citation can use them (tested). Per-employee opt-in is not built, and the measured results include direct messages.
-- **Team before individual.** The Overview page shows department averages against the company before the list of names. **Built**; individual cards are still visible to anyone who can open the app (no access control).
-- **Measure the side effect.** Pilot in one department and track trust and engagement, not only attrition, before wider use.
+- **Notice before analysis.** The Employee rights page holds the notice published to every employee: what is analysed, why, what it is never used for, who sees results, how long they are kept, and the employee's rights. **Built.**
+- **Purpose limitation in the interface.** Individual results open only after a purpose is chosen, and only supportive purposes exist (a conversation, workload, knowledge transfer, checking a case left for a human). Performance reviews, pay, promotion and dismissal cannot be chosen. The purpose also decides whom the HR partner sees (least necessary access): a conversation shows people at high or medium risk of leaving or overload, workload shows overload only, knowledge transfer shows key people only, and checking shows the cases left for a human. Planning a second owner for E008's system does not reveal a colleague's signs of leaving. Only the people shown are written to the view log. **Built.**
+- **No performance signals in the workspace.** The `low_performance` label read as a performance rating, which contradicts the purpose limitation. The workspace removes it and any veto of it; someone left for a human only because of that label leaves the queue (E021). The research pages still show it, for evaluation. **Built.**
+- **Narrower data.** A switch starts the MCP servers without direct messages, so no tool, statistic or citation can use them (tested). Public channel messages are still read. On the synthetic company there are only 2 direct messages out of 2,908, so the switch changes little here. **Built.**
+- **Employee opt-out.** An employee can ask to be left out; the request takes effect at once: they are removed from new analyses and the workspace stops showing results about them. **Built** (logged by HR; employees have no self-service portal).
+- **Team before individual.** The Overview shows department averages and recommendations for the department head (for example, workload review where late check-outs are above the company) before any name. **Built.**
+- **Roles.** HR partners see everything; a department manager sees only their own department; an executive sees team figures and recommendations, never a name. **Simulated:** the prototype has no sign-in, so the role is picked in the sidebar.
+- **Measure the side effect.** Pilot in one department and track trust and engagement, not only attrition, before wider use. **Not done.**
 
 ### 9.4 Ethics and privacy
 
@@ -400,28 +403,31 @@ Yes, this is the largest risk of the idea. If people believe their messages are 
 | Data minimisation: the model sees IDs, not names, gender or age | Built (section 6). Tenure, title, skills and writing style can still act as proxies. |
 | Fairness: same result when gender and age are swapped | Tested on System 1 only, 6 / 6 pairs ([v1.0](verification_log_v1.0.md)); small sample. System 2 has an automated test that the model's context holds no name, gender or age, not a repeated swap test. |
 | Human decision: the output is a signal, never a verdict | Built into the output wording, the "needs review" state and the follow-up records. |
-| Private messages can be left out | Built as a switch for new analyses; not per employee. |
-| Role-based access: a manager sees only their own team | Not built (anyone with the app sees every department). |
-| Audit of who viewed whose results | Not built. |
-| Retention limit: results and extracted records deleted after a fixed period | Not built. |
-| Employees can see what was said about them and contest it | Not built. |
+| Private messages can be left out | Built as a switch for new analyses. |
+| Purpose of access, supportive purposes only | Built: chosen before individual results open, and it limits which people are shown. |
+| Audit of who viewed whose results | Built: role, time, purpose and people, for every look and every follow-up saved; kept 365 days; HR sees it on the Data & privacy page. |
+| Retention limit | Built: analyses run in the workspace (kept in `data/analyses.json`, latest per department, without prompts or traces), follow-ups and closed requests are deleted after 90 days. |
+| Employees can see what is held about them, correct it, contest it, opt out | Built: HR logs the request; an opt-out applies at once; a per-employee report (results, follow-up, every logged look, requests) can be downloaded for the employee. |
+| Role-based access: a manager sees only their own team | Simulated in the sidebar; real use needs the company sign-in. |
 | Legal basis and notice of purpose (Taiwan Personal Data Protection Act; under GDPR, a data protection impact assessment and limits on automated decisions, Art. 35 and 22) | Not assessed. |
+
+The governance records (view log, requests, opt-outs) are stored in `data/governance.json`, which is not committed; the logic is in `hr_governance.py` and covered by tests.
 
 ### 9.5 What the organisation does after a flag
 
-The system stops at "here is a signal and its evidence". What happens next is an organisational process, and it should be agreed before the tool is switched on. A suggested playbook:
+The system stops at "here is a signal and its evidence". What happens next is an organisational process, and it should be agreed before the tool is switched on. The playbook the workspace shows:
 
 | Signal | Suggested response |
 | --- | --- |
 | `attrition` | The direct manager holds a stay interview: ask what would make the person stay, without saying a system flagged them and without accusing. Review pay, growth, role fit, and internal transfer. |
 | `burnout` | Rebalance workload, review overtime and on-call, encourage leave, offer the employee assistance programme. Check whether the cause is one person or the team. |
 | `key_person` | Knowledge transfer: documentation, pairing, a second owner for the system, succession planning. This reduces risk without involving the person's motives at all. |
-| `low_performance` | A supportive check-in on blockers, tools, training and health. Never a disciplinary step on this signal alone. |
-| "Needs review" | No action until a human has read the cited records. |
+| "Needs review" / "uncertain" | No action until a human has read the cited records. |
+| A team metric above the company | A recommendation for the department head (workload review, after-hours norms, team climate check, team retrospective), with no names. |
 
-Rules for every response: a person decides, never the tool; nobody is penalised because of a flag; outcomes are recorded so the organisation can learn which responses help; and patterns across a team (for example, burnout clustered under one manager) go to management as an organisational problem, not as a list of names.
+Rules for every response: a person decides, never the tool; nobody is penalised because of a flag; outcomes are recorded so the organisation can learn which responses help; and patterns across a team go to management as an organisational problem, not as a list of names.
 
-**In the app (HR workspace, added 2026-12-17):** each person card shows these steps for its confirmed signals, with what to avoid, and a follow-up form (status, owner, next check date, notes with history). The steps are a fixed playbook per signal (`hr_playbook.py`), not advice written for the person, and follow-ups are stored in a local file.
+**In the app:** each person card shows the steps for its confirmed signals, with what to avoid, and a follow-up form (status, owner, next check, outcome, notes with history). Outcomes ("stayed and engaged", "workload or role adjusted", "second owner in place", "left the company", "signal was wrong") are summed on the Overview; "signal was wrong" is the feedback that tells the team where the analysis erred. The card also shows how it was checked (drafts that agree, sentences confirmed, sentences removed, labels vetoed) and marks each fact as coming from chat, numbers, attendance or tickets, so HR can see what the AI read that the numbers alone do not show. The steps are a fixed playbook per signal (`hr_playbook.py`), not advice written for the person.
 
 ## 10. Run it
 

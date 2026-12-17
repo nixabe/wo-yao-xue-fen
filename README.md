@@ -91,10 +91,13 @@ The app opens at `http://localhost:8501`, in the **HR workspace**:
 
 | Page | What HR does there |
 | --- | --- |
-| **Overview** | Team averages first (late check-outs, night messages, personal leave, reply length, each against the company), then the follow-up queue: people at risk, key people, and cases the checks left for a human. Opens with the saved live run of 2026-12-11, so no model or key is needed to look around. |
-| **Department review** | One card per person: only the sentences the auditors confirmed, the records behind them, suggested next steps for each signal (for example a stay interview, rebalancing work, a second owner for a system) and a follow-up form. **Run a new analysis** runs System 2 with the model chosen in the sidebar. |
-| **Follow-ups** | Status, owner, next check date and notes for each person; overdue items are flagged; CSV download. Stored in `data/followups.json`, which is not committed. |
-| **Data & privacy** | A switch to leave private messages out of new analyses (the MCP servers then never load them), what results may and may not be used for, and which safeguards exist and which do not. |
+| **Overview** | Team averages first (late check-outs, night messages, personal leave, reply length, each against the company) and recommendations for department heads, then the follow-up queue: people at risk, key people, and cases the checks left for a human, and the outcomes of closed follow-ups. Shows each department's latest analysis; a department not analysed yet shows the live run of 2026-12-11 as demo data, so no model or key is needed to look around. |
+| **Department review** | Asks for the purpose of the look (supportive purposes only), shows only the people that purpose needs and logs them, then one card per person: how it was checked, only the sentences the auditors confirmed (each marked as coming from chat, numbers, attendance or tickets), the records behind them, suggested next steps for each signal and a follow-up form with an outcome. **Run a new analysis** runs System 2 with the model chosen in the sidebar and keeps the result in `data/analyses.json` (not committed), replacing the department's previous one; the run is written to the view log. |
+| **Follow-ups** | Status, owner, next check date, outcome and notes for each person; overdue items are flagged; CSV download. Stored in `data/followups.json`, which is not committed. |
+| **Employee rights** | The notice employees get before any analysis; requests to see their data, correct it, contest a result or opt out (an opt-out applies at once); a downloadable report of everything held about one employee, including who looked at it. |
+| **Data & privacy** | A switch to leave private messages out of new analyses (the MCP servers then never load them), what results may and may not be used for, the view log, and the status of each safeguard. |
+
+The sidebar picks the role whose view is shown: **HR partner** (everything), **Department manager** (own department only) or **Executive** (team figures, no names). It is simulated: the prototype has no sign-in. Performance signals (`low_performance`) are never shown in the workspace; results expire after 90 days. View log, requests and opt-outs are stored in `data/governance.json`, which is not committed.
 
 Choose **English** or **繁體中文** at the top of the sidebar: the HR workspace, sidebar and navigation follow it; the research pages and the AI's own sentences stay in English.
 
@@ -158,7 +161,7 @@ python run_system2_eval.py --db holdout.db --out docs/system2_holdout_live.json
 | Path | Contents |
 | --- | --- |
 | `app.py`, `system2_page.py`, `ui.py` | Streamlit interface |
-| `hr_page.py`, `hr_playbook.py` | HR workspace pages; suggested next steps, follow-up records, the saved run it opens with |
+| `hr_page.py`, `hr_playbook.py`, `hr_governance.py` | HR workspace pages; suggested next steps, follow-up records, the saved run it opens with; roles, purpose of access, view log, retention, opt-out and employee requests |
 | `mcp_servers/` | The three MCP servers |
 | `system2/` | MCP client, coordinator, agents, tool-calling chat, Clef-Flash judge |
 | `analysis.py`, `llm.py` | System 1 and shared scoring |
@@ -176,7 +179,7 @@ python run_system2_eval.py --db holdout.db --out docs/system2_holdout_live.json
 - A reworded injection can get past the pattern guard.
 - Synthetic data only. Innocent look-alikes (family leave, release week) pass the Statistics Auditor.
 - Latency is above target.
-- No access control, view log, retention limit or employee consent process. All are required before any real use.
+- Roles are simulated: there is no sign-in, so anyone at the keyboard can pick a role. A legal review and a pilot that measures employee trust are also needed before any real use.
 - The suggested next steps are a fixed playbook per signal, not advice written for the person.
 
 ## Member contributions
