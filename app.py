@@ -15,6 +15,7 @@ import streamlit as st
 
 import analysis as A
 import hr_page
+import hr_governance
 import hr_playbook
 import i18n
 import system2_page
@@ -24,8 +25,8 @@ from llm import PROVIDERS, SELF_HOSTED, call_llm, default_key
 from mcp_servers import log_server
 
 # Streamlit keeps imported modules cached between reruns; reload so edits to the interface modules show up
-# without a restart. Order matters: hr_page imports from the other three.
-for _module in (ui, i18n, hr_playbook, hr_page):
+# without a restart. Order matters: hr_page imports from the others.
+for _module in (ui, i18n, hr_playbook, hr_governance, hr_page):
     importlib.reload(_module)
 from i18n import LANGUAGES, L  # noqa: E402
 from ui import Raw, chip, chips, esc  # noqa: E402
@@ -91,6 +92,7 @@ with st.sidebar:
     if choice and choice != st.session_state.get("lang", "en"):
         st.session_state.lang = choice
         st.rerun()      # redraw everything above (title, sidebar labels) in the new language
+    hr_page.role_picker(sorted(T["employees"].department.unique()))
     ui.sidebar_title(L("LLM settings", "模型設定"))
     provider = st.selectbox(L("Provider", "供應商"), list(PROVIDERS), key="provider")
     model = st.text_input(L("Model", "模型"), value=PROVIDERS[provider][0], key=f"model_{provider}")
@@ -560,6 +562,10 @@ def page_hr_followups():
     hr_page.page_followups(T)
 
 
+def page_hr_rights():
+    hr_page.page_rights(T)
+
+
 # The HR workspace is the product; the research section shows how it was built and tested.
 hr_review = st.Page(page_hr_review, title=L("Department review", "部門檢視"), icon=":material/groups:", url_path="review")
 hr_page.PAGES["review"] = hr_review
@@ -567,6 +573,8 @@ hr_pages = [st.Page(page_hr_overview, title=L("Overview", "總覽"), icon=":mate
                     default=True),
             hr_review,
             st.Page(page_hr_followups, title=L("Follow-ups", "追蹤紀錄"), icon=":material/checklist:", url_path="follow-ups"),
+            st.Page(page_hr_rights, title=L("Employee rights", "員工權利"), icon=":material/how_to_reg:",
+                    url_path="employee-rights"),
             st.Page(hr_page.page_privacy, title=L("Data & privacy", "資料與隱私"), icon=":material/shield_person:", url_path="privacy")]
 system2_run = st.Page(page_system2_run, title="5 · System 2 Demo", icon=":material/verified_user:", url_path="system2-run")
 research_pages = [

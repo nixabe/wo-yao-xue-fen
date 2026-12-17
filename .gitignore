@@ -6,3 +6,5 @@ data/verification_log.csv
 !.env.example
 holdout*.db
 data/followups.json
+data/governance.json
+data/analyses.json

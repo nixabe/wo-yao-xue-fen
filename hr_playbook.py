@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent
 # department is analysed again in the session, so HR has something to work with without waiting minutes.
 SAVED_RUN = ROOT / "docs" / "system2_results_v4.json"
 SAVED_RUN_LABEL = "saved live run of 2026-12-11"
+SAVED_RUN_DATE = "2026-12-11"
 
 SIGNALS = {
     "attrition": "May be preparing to leave",
@@ -66,6 +67,22 @@ STATUS_GUIDANCE = {
 
 FOLLOWUP_STATES = ["Not started", "Conversation planned", "In progress", "Resolved", "No action needed"]
 OPEN_STATES = FOLLOWUP_STATES[:3]
+
+# What happened after a follow-up was closed. "Signal was wrong" is how HR tells the team the analysis erred.
+OUTCOMES = ["", "Stayed and engaged", "Workload or role adjusted", "Second owner in place", "Left the company",
+            "Signal was wrong"]
+
+# Signals the HR workspace never shows. Output compared with colleagues reads as a performance rating, and the
+# results must not be used for performance reviews. The research pages still show the label and its veto.
+HIDDEN_IN_WORKSPACE = {"low_performance"}
+
+# A pattern across a whole team is a question for the department head, not a list of names.
+TEAM_PLAYBOOK = {
+    "late_checkout_ratio": "Review workload with the department head: staffing, deadlines, on-call and overtime.",
+    "night_message_ratio": "Agree on after-hours norms: who may be contacted at night and for what.",
+    "personal_leave_days": "Check the team climate: skip-level conversations or an anonymous pulse survey.",
+    "reply_length_change": "Check morale and priorities in a team retrospective; look for unclear or shifting goals.",
+}
 
 # ---------------------------------------------------------------- 繁體中文
 # Same content as above. Stored values (follow-up status, risk types) stay in English; only the display changes.
@@ -122,14 +139,25 @@ STATUS_GUIDANCE_ZH = {
 FOLLOWUP_STATES_ZH = {"Not started": "尚未開始", "Conversation planned": "已安排面談", "In progress": "處理中",
                       "Resolved": "已解決", "No action needed": "不需處理"}
 
+OUTCOMES_ZH = {"": "（尚未填寫）", "Stayed and engaged": "留任且投入", "Workload or role adjusted": "已調整工作量或職務",
+               "Second owner in place": "已有第二負責人", "Left the company": "已離職", "Signal was wrong": "訊號有誤"}
+
+TEAM_PLAYBOOK_ZH = {
+    "late_checkout_ratio": "和部門主管一起檢視工作量：人力、時程、待命與加班。",
+    "night_message_ratio": "訂定下班後聯繫的規範：什麼情況、可以找誰。",
+    "personal_leave_days": "了解團隊氛圍：跨級面談或匿名意見調查。",
+    "reply_length_change": "用團隊回顧檢視士氣與優先順序，看看目標是否不清楚或常變動。",
+}
+
 
 def localized(zh: bool) -> dict:
     """The display texts in one language: signals, playbook, status guidance, follow-up state names."""
     if zh:
         return {"signals": SIGNALS_ZH, "playbook": PLAYBOOK_ZH, "guidance": STATUS_GUIDANCE_ZH,
-                "states": FOLLOWUP_STATES_ZH}
+                "states": FOLLOWUP_STATES_ZH, "outcomes": OUTCOMES_ZH, "team": TEAM_PLAYBOOK_ZH}
     return {"signals": SIGNALS, "playbook": PLAYBOOK, "guidance": STATUS_GUIDANCE,
-            "states": {s: s for s in FOLLOWUP_STATES}}
+            "states": {s: s for s in FOLLOWUP_STATES}, "outcomes": {o: o or "(not set)" for o in OUTCOMES},
+            "team": TEAM_PLAYBOOK}
 
 
 # ---------------------------------------------------------------- the saved analysis
@@ -146,6 +174,82 @@ def load_saved_run(path: Path = SAVED_RUN) -> dict:
         out[dept] = {"employees": r.get("employees", []), "security_events": r.get("security_events", []),
                      "seconds": r.get("seconds"), "runs": data.get("runs"), "source": SAVED_RUN_LABEL,
                      "direct_messages": True}
+    return out
+
+
+# ---------------------------------------------------------------- what the workspace shows
+def hr_view(item: dict) -> dict:
+    """The item without the signals the workspace never shows. Someone whose only label was hidden is no longer
+    at risk; someone left for a human only because a hidden label was vetoed has nothing left to review."""
+    hidden = HIDDEN_IN_WORKSPACE
+    types = [t for t in item.get("risk_types", []) if t not in hidden]
+    vetoed = [v for v in item.get("vetoed", []) if v["risk_type"] not in hidden]
+    out = {**item, "risk_types": types, "vetoed": vetoed}
+    if item.get("risk_types") and not types and not set(item["risk_types"]) & {"attrition", "burnout"}:
+        out["risk_level"] = "low"
+    if item.get("status") == "needs review" and not vetoed and not types:
+        out["status"] = "no risk"
+    return out
+
+
+SOURCE_KINDS = {"M": "message", "S": "statistics", "A": "attendance", "T": "ticket"}
+
+
+def claim_sources(claim: dict) -> list:
+    """Kinds of record a claim rests on, in a fixed order: message, statistics, attendance, ticket."""
+    kinds = {SOURCE_KINDS.get(e["record_id"][:1].upper(), "statistics") for e in claim.get("evidence", [])}
+    return [k for k in SOURCE_KINDS.values() if k in kinds]
+
+
+def read_from_messages(item: dict) -> int:
+    """Confirmed statements that rest on a chat message: what the AI read that the numbers alone do not show."""
+    return sum("message" in claim_sources(c) for c in item.get("claims", []))
+
+
+# ---------------------------------------------------------------- analyses run in the workspace
+# What HR needs from a System 2 result. The prompt, raw replies and tool trace stay out: they are large and
+# hold record text the workspace does not need to keep.
+KEPT_FIELDS = ("employees", "security_events", "runs", "failed_runs", "judge", "direct_messages", "seconds")
+
+
+def analyses_path() -> Path:
+    return Path(os.environ.get("TALENT_ANALYSES_PATH") or ROOT / "data" / "analyses.json")
+
+
+def load_analyses() -> dict:
+    """{department: the latest analysis run in the workspace}."""
+    path = analyses_path()
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+
+
+def save_analysis(department: str, result: dict, run_by: str) -> dict:
+    """Keep the latest analysis of a department, so it survives a reload. Returns what was stored."""
+    stored = {k: result[k] for k in KEPT_FIELDS if k in result}
+    stored.update(run_at=datetime.now().strftime("%Y-%m-%d %H:%M"), run_by=run_by,
+                  source=f"analysis run at {datetime.now():%Y-%m-%d %H:%M}")
+    stored.setdefault("direct_messages", True)
+    records = load_analyses()
+    records[department] = stored
+    write_analyses(records)
+    return stored
+
+
+def write_analyses(records: dict) -> None:
+    path = analyses_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def latest_results() -> dict:
+    """{department: result}: the latest workspace analysis of each department, or the saved live run (demo data)
+    for a department not analysed in the workspace yet."""
+    out = load_saved_run()
+    out.update(load_analyses())
     return out
 
 
@@ -171,7 +275,8 @@ def priority(item: dict) -> int:
 def next_steps(item: dict, zh: bool = False) -> list:
     """[(signal title, playbook entry)] for the person's confirmed signals."""
     text = localized(zh)
-    return [(text["signals"].get(t, t), text["playbook"][t]) for t in item.get("risk_types", []) if t in PLAYBOOK]
+    return [(text["signals"].get(t, t), text["playbook"][t]) for t in item.get("risk_types", [])
+            if t in PLAYBOOK and t not in HIDDEN_IN_WORKSPACE]
 
 
 # ---------------------------------------------------------------- follow-up records
@@ -190,21 +295,38 @@ def load_followups() -> dict:
         return {}
 
 
-def save_followup(employee_id: str, status: str, owner: str = "", next_date: str = "", note: str = "") -> dict:
+def save_followup(employee_id: str, status: str, owner: str = "", next_date: str = "", note: str = "",
+                  outcome: str = "") -> dict:
     if status not in FOLLOWUP_STATES:
         raise ValueError(f"Unknown follow-up status {status!r}")
+    if outcome not in OUTCOMES:
+        raise ValueError(f"Unknown outcome {outcome!r}")
     records = load_followups()
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     entry = records.get(employee_id, {"history": []})
-    entry.update({"status": status, "owner": owner.strip(), "next_date": next_date, "updated": now})
+    entry.update({"status": status, "owner": owner.strip(), "next_date": next_date, "updated": now,
+                  "outcome": outcome})
     if note.strip() or not entry["history"] or entry["history"][-1]["status"] != status:
         entry["history"].append({"time": now, "status": status, "note": note.strip()})
     records[employee_id] = entry
+    write_followups(records)
+    return entry
+
+
+def write_followups(records: dict) -> None:
     path = followup_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
-    return entry
 
 
 def followup_status(records: dict, employee_id: str) -> str:
     return records.get(employee_id, {}).get("status", "Not started")
+
+
+def outcome_counts(records: dict) -> dict:
+    """{outcome: number of people} over closed follow-ups that have an outcome."""
+    out = {}
+    for r in records.values():
+        if r.get("outcome"):
+            out[r["outcome"]] = out.get(r["outcome"], 0) + 1
+    return out

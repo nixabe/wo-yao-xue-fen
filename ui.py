@@ -157,7 +157,26 @@ hr{border-color:var(--line)!important}
 [class*="st-key-card"],[class*="st-key-tool"]{padding:var(--s-5)!important;gap:var(--s-3)}
 /* the follow-up record on an HR person card: a compact sunk panel, not a full-width card inside the card */
 [class*="st-key-tool-follow"]{max-width:760px}
-[class*="st-key-tool-follow"] [data-testid="stForm"]{background:none;border:none!important;box-shadow:none;padding:0}
+/* suggested next steps on an HR person card: title, owner, steps, then what to avoid, on one rhythm */
+.stApp p.nsteps-head{margin:0;color:var(--text);font-size:var(--t-base);font-weight:650;line-height:1.5}
+.stApp p.nsteps-who{margin:var(--s-1) 0 var(--s-4);color:var(--muted);font-size:var(--t-sm);line-height:1.5}
+.stApp .nsteps{padding-bottom:var(--s-4)}  /* Streamlit pulls the last markdown block up by 1rem */
+.stApp .nsteps .plist{gap:var(--s-3)}
+.stApp .nsteps .plist li{margin:0;padding:0;align-items:start}
+.stApp .nsteps .plist li > span:last-child{padding-top:1px}
+.stApp p.nsteps-avoid{margin:var(--s-4) 0 0;padding-top:var(--s-3);border-top:1px dashed var(--line);color:var(--muted);
+  font-size:var(--t-sm);line-height:1.6}
+.nsteps-avoid b{color:var(--text);font-weight:650}
+/* HR person card: how it was checked, and the kind of record behind each fact */
+.stApp p.checked{display:flex;align-items:center;gap:var(--s-2);margin:var(--s-2) 0 0;color:var(--muted);font-size:var(--t-sm)}
+.stApp p.checked svg{width:16px;height:16px;flex:none;color:var(--ok, #2f9e6e)}
+.stApp ul.facts li{margin-bottom:var(--s-2)}
+.stApp ul.facts .src{display:inline-flex;gap:4px;vertical-align:middle;margin-left:4px}
+.stApp ul.facts .src .chip{font-size:var(--t-xs);padding:0 6px}
+/* a heading that opens a panel: the panel's padding is the space above it */
+[class*="st-key-tool"] > [data-testid="stElementContainer"]:first-child .h3{margin-top:0}
+/* a form without a border inside a panel: the panel gives the padding, the form adds no card of its own */
+[class*="st-key-tool"] [data-testid="stForm"]{background:none;border:none!important;box-shadow:none;padding:0}
 [data-testid="stGraphVizChart"]{padding:var(--s-4);display:flex;justify-content:center;overflow:auto}
 [data-testid="stGraphVizChart"] svg{max-width:100%;height:auto}
 
