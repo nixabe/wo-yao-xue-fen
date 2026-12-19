@@ -1,0 +1,116 @@
+{
+ "rank_share": 0.7,
+ "live_companies": {
+  "original company": {
+   "people": 50,
+   "at_risk": 3,
+   "rank_any": {
+    "flagged": 15,
+    "true_positives": 3,
+    "false_positives": 12,
+    "precision": 0.2,
+    "recall": 1.0
+   },
+   "rank_two": {
+    "flagged": 2,
+    "true_positives": 2,
+    "false_positives": 0,
+    "precision": 1.0,
+    "recall": 0.667
+   },
+   "threshold": {
+    "flagged": 3,
+    "true_positives": 3,
+    "false_positives": 0,
+    "precision": 1.0,
+    "recall": 1.0
+   },
+   "system2": {
+    "rounds": 3,
+    "precision": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "recall": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "false_positives": [
+     0,
+     0,
+     0
+    ],
+    "model": "echo"
+   }
+  },
+  "holdout seed 5003": {
+   "people": 50,
+   "at_risk": 3,
+   "rank_any": {
+    "flagged": 17,
+    "true_positives": 3,
+    "false_positives": 14,
+    "precision": 0.176,
+    "recall": 1.0
+   },
+   "rank_two": {
+    "flagged": 4,
+    "true_positives": 2,
+    "false_positives": 2,
+    "precision": 0.5,
+    "recall": 0.667
+   },
+   "threshold": {
+    "flagged": 5,
+    "true_positives": 3,
+    "false_positives": 2,
+    "precision": 0.6,
+    "recall": 1.0
+   },
+   "system2": {
+    "rounds": 3,
+    "precision": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "recall": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "false_positives": [
+     0,
+     0,
+     0
+    ],
+    "model": "echo"
+   }
+  }
+ },
+ "holdout_30": {
+  "rank_any": {
+   "flagged": 556,
+   "true_positives": 90,
+   "false_positives": 466,
+   "precision": 0.162,
+   "recall": 1.0
+  },
+  "rank_two": {
+   "flagged": 97,
+   "true_positives": 64,
+   "false_positives": 33,
+   "precision": 0.66,
+   "recall": 0.711
+  },
+  "threshold": {
+   "flagged": 149,
+   "true_positives": 90,
+   "false_positives": 59,
+   "precision": 0.604,
+   "recall": 1.0
+  }
+ }
+}

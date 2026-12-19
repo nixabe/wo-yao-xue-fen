@@ -23,6 +23,7 @@ import system2_plan as P
 import ui
 from llm import PROVIDERS, SELF_HOSTED, call_llm, default_key
 from mcp_servers import log_server
+from system2 import usage as cost_meter
 
 # Streamlit keeps imported modules cached between reruns; reload so edits to the interface modules show up
 # without a restart. Order matters: hr_page imports from the others.
@@ -107,6 +108,14 @@ with st.sidebar:
     st.caption(L("System 1 = one prompt in, one answer out. System 2 = MCP tools plus audit agents. "
                  "Both use the model chosen here.",
                  "System 1：一個 prompt 進、一個答案出。System 2：MCP 工具加上審核代理。兩者都使用這裡選的模型。"))
+    with st.expander(L("Cost (optional)", "費用（選填）")):
+        price_in, price_out = cost_meter.price_settings()
+        st.number_input(L("USD per 1M input tokens", "每百萬輸入 token（美元）"), min_value=0.0, value=price_in,
+                        step=0.05, format="%.3f", key="price_in")
+        st.number_input(L("USD per 1M output tokens", "每百萬輸出 token（美元）"), min_value=0.0, value=price_out,
+                        step=0.05, format="%.3f", key="price_out")
+        st.caption(L("Use your provider's current price list. A self-hosted model costs nothing per token.",
+                     "請依供應商目前的價目表填寫；自架模型不按 token 計費。"))
     ui.sidebar_title(L("Virtual company", "虛擬公司"))
     ui.show(ui.sidebar_stats([(L("Employees", "員工"), len(EMP)), (L("Messages", "訊息"), f"{len(T['messages']):,}"),
                               (L("Tickets", "工單"), len(T["tickets"])),

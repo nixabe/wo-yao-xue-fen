@@ -21,6 +21,7 @@ from i18n import L, dept, lang, zh
 from mcp_servers.analytics_server import department_baseline
 from system2.agents import is_causal
 from system2.chat import Chat
+from system2 import usage as U
 from system2.coordinator import analyze_sync
 from ui import chip, chips, esc  # Raw is read from ui at call time: app.py reloads ui
 
@@ -143,7 +144,8 @@ def results(departments: list) -> dict:
     """{department: result}: the latest analysis run in the workspace (kept in data/analyses.json), or the saved
     live run as demo data for a department not analysed yet."""
     out = dict(_saved_run())
-    out.update(H.load_analyses())
+    for department, result in H.load_analyses().items():     # saved before the rule-based levels: same rules now
+        out[department] = {**result, "employees": H.with_rule_levels(result.get("employees", []))}
     return out
 
 
@@ -266,6 +268,17 @@ def page_overview(tables: dict):
                   (L("Security notices", "資安提醒"), len(events), "high" if events else None,
                    L("not about any employee", "與員工表現無關"))])
 
+    if res:
+        digest = H.weekly_digest(res, follow, date.today().isoformat(), zh(), people_view)
+        c1, c2 = st.columns([1, 2], vertical_alignment="center")
+        c1.download_button(L("Weekly digest", "本週摘要"), digest.encode("utf-8"), f"digest-{date.today()}.md",
+                           "text/markdown", icon=":material/mail:", width="stretch")
+        c2.caption(L("Paste it into an email or a Teams or Slack channel. It holds counts and employee IDs only, "
+                     "never names or anything written about a person.",
+                     "可以直接貼到 email、Teams 或 Slack。只含人數與員工編號，不含姓名或任何關於個人的內容。"))
+        with st.expander(L("Preview the digest", "預覽摘要")):
+            st.markdown(digest)
+
     ui.subhead(L("Teams", "團隊"))
     st.caption(L("Department averages, not individuals. Start here: a pattern across a team is a workload or "
                  "management question for the department head, not a list of names.",
@@ -307,6 +320,8 @@ def page_overview(tables: dict):
         if outcomes.get("Signal was wrong"):
             st.caption(L("'Signal was wrong' is fed back to the team that maintains the analysis.",
                          "「訊號有誤」會回饋給維護分析的團隊，用來改進判斷。"))
+    if people_view:
+        _track_record(res, follow)
 
     if not people_view:
         return
@@ -361,6 +376,30 @@ def _run(department: str, ids: list, settings: dict, runs: int) -> None:
                f"{dept(department)}的分析已儲存，取代上一次的結果。"))
 
 
+def _cost_line(result: dict, tables: dict, ids: list) -> None:
+    """What the analysis cost next to the reading it replaces. Results saved before tokens were counted say nothing."""
+    screened = len(result.get("screened_out") or [])
+    if screened:
+        read = max(0, len(ids) - screened)
+        st.caption(L(f"The AI read {read} of {len(ids)} people. For the other {screened} no statistical criterion is "
+                     "met, so no label could stand and no model was needed.",
+                     f"AI 只讀了 {len(ids)} 人中的 {read} 人。其他 {screened} 人沒有任何統計條件成立，"
+                     "不可能被標記，所以不需要用模型。"))
+    usage = result.get("usage")
+    if not usage:
+        return
+    records = U.records_of(tables, ids)
+    hours = U.reading_hours(records)
+    usd = U.cost(usage, st.session_state.get("price_in", 0.0), st.session_state.get("price_out", 0.0))
+    tokens = f"{usage['total_tokens']:,}"
+    price = (f" ≈ US${usd:.3f}" if usd is not None
+             else L(" (enter prices under Cost in the sidebar to see the amount)", "（在側欄「費用」填入單價即可換算金額）"))
+    st.caption(L(f"Cost of this analysis: {tokens} tokens{price}. Reading the {records:,} records by hand takes about "
+                 f"{hours:.1f} hours. One analysis covers 30 days, so this is the department's monthly cost.",
+                 f"這次分析的成本：{tokens} 個 token{price}。人工讀完這 {records:,} 筆紀錄約需 {hours:.1f} 小時。"
+                 "一次分析涵蓋 30 天，所以這也是這個部門每月的成本。"))
+
+
 SOURCE_NAMES = {"message": ("Chat", "對話"), "statistics": ("Numbers", "統計"), "attendance": ("Attendance", "出勤"),
                 "ticket": ("Tickets", "工單")}
 SOURCE_TONE = {"message": "violet", "statistics": "info", "attendance": "neutral", "ticket": "neutral"}
@@ -398,6 +437,10 @@ def _person_card(item: dict, profile: dict, follow: dict, purpose: str, departme
                 f'{esc(profile["tenure_years"])} {L("years", "年")}</span></div>{chips(_signal_chips(item))}</div>')
         ui.show(f'<p class="checked">{ui.ICONS["ok"]}<span>{L("How this was checked: ", "查核過程：")}'
                 f'{esc(_checked_line(item))}</span></p>')
+        reason = H.level_reason(item, zh())
+        if reason:
+            ui.show(f'<p class="checked">{ui.ICONS["ok"]}<span>{L("Why this level: ", "為什麼是這個等級：")}'
+                    f'{esc(reason)}</span></p>')
 
         left, right = st.columns(2, gap="large")
         with left:          # what the records show
@@ -474,6 +517,64 @@ def _person_card(item: dict, profile: dict, follow: dict, purpose: str, departme
                 for h in reversed(entry["history"]):
                     st.markdown(f"**{h['time']}** · {words['states'].get(h['status'], h['status'])}"
                                 + (f"  \n{h['note']}" if h["note"] else ""))
+        _disagree_panel(eid, department, purpose, item)
+
+
+def _disagree_panel(eid: str, department: str, purpose: str, item: dict) -> None:
+    """HR can say the result is wrong, and why. The result is not changed: the case is kept for the team that
+    maintains the analysis and counts in the track record on the Overview."""
+    words = text()
+    current = H.active_disagreement(H.load_feedback(), eid)
+    if current:
+        note = f" · {current['note']}" if current.get("note") else ""
+        st.info(L(f"HR disagreed with this result on {current['time']}: {words['reasons'][current['reason']]}{note}",
+                  f"HR 已於 {current['time']} 表示不同意這個結果：{words['reasons'][current['reason']]}{note}"))
+        if st.button(L("Withdraw the disagreement", "撤回不同意"), key=f"dw-{eid}", icon=":material/undo:"):
+            H.withdraw_disagreement(eid)
+            st.rerun()
+        return
+    with st.expander(L("Disagree with this result?", "不同意這個判斷？")):
+        st.caption(L("Tell the team what the analysis cannot see. The result stays as it is; the case is kept as a "
+                     "test case and counts in the signal track record on the Overview.",
+                     "告訴維護團隊分析看不到的情況。結果本身不會被改掉；這個案例會存成測試案例，並計入總覽的「訊號準確度」。"))
+        with st.form(f"disagree-{eid}", border=False):
+            reason = st.selectbox(L("Reason", "原因"), H.DISAGREE_REASONS, key=f"dr-{eid}-{lang()}",
+                                  format_func=lambda r: words["reasons"][r])
+            note = st.text_area(L("What the records do not show (optional)", "紀錄沒有呈現的情況（選填）"), height=70,
+                                key=f"dn-{eid}", placeholder=L("Facts, not judgements. No health details.",
+                                                               "寫事實，不寫評價；不要寫健康細節。"))
+            if st.form_submit_button(L("Record the disagreement", "記錄不同意"), icon=":material/thumb_down:"):
+                H.save_disagreement(eid, department, item, reason, note, role())
+                G.log_access(role(), department, purpose, [eid], action="disagreement")
+                st.rerun()
+
+
+def _track_record(res: dict, follow: dict) -> None:
+    """How often HR found the signals useful or wrong, per signal, so that trust can follow the record."""
+    items = {i["employee_id"]: i for r in res.values() for i in r["employees"] if H.needs_attention(i)}
+    feedback = H.load_feedback()
+    record = H.track_record(items, follow, feedback)
+    judged = {t: v for t, v in record["signals"].items() if v["useful"] + v["wrong"]}
+    if not judged and not record["disagreed"]:
+        return
+    ui.subhead(L("How the signals held up", "訊號準確度"))
+    st.caption(L("Useful: the follow-up was closed with an outcome other than 'Signal was wrong'. Wrong: HR disagreed "
+                 "or closed it as 'Signal was wrong'. Open cases are not counted. Trust a signal as far as its record.",
+                 "有用：追蹤以「訊號有誤」以外的結果結案。有誤：HR 表示不同意，或以「訊號有誤」結案。未結案的不計。"
+                 "對每種訊號的信任，應該跟著它的紀錄走。"))
+    names = text()["signals"]
+    stats = [(L("HR disagreed", "HR 不同意"), f"{record['disagreed']}/{record['flagged']}",
+              "medium" if record["disagreed"] else "low", L("of the people flagged", "被標記的人中"))]
+    for t, v in judged.items():
+        n = v["useful"] + v["wrong"]
+        stats.append((names.get(t, t), f"{v['useful']}/{n}", "low" if v["useful"] >= v["wrong"] else "medium",
+                      L(f"useful in {v['useful']} of {n} closed cases", f"{n} 件已判斷中 {v['useful']} 件有用")))
+    ui.stats(stats)
+    rows = H.disagreement_rows(feedback)
+    if rows:
+        st.download_button(L("Download the disagreements (test cases, CSV)", "下載不同意的案例（測試案例，CSV）"),
+                           pd.DataFrame(rows).to_csv(index=False).encode("utf-8-sig"), "disagreements.csv",
+                           "text/csv", icon=":material/download:")
 
 
 def _purpose_gate(department: str, items: list, focus: str | None) -> str | None:
@@ -566,6 +667,7 @@ def page_review(tables: dict, settings: dict):
                + (L(f" · {result['runs']} drafts", f" · {result['runs']} 份草稿") if result.get("runs") else "")
                + ("" if result.get("direct_messages", True) else L(" · private messages excluded", " · 已排除私訊"))
                + L(f" · kept until {result['expires']}", f" · 保存至 {result['expires']}"))
+    _cost_line(result, tables, ids)
     if result.get("direct_messages", True) and not st.session_state.get("hr_dm_pref", True):
         st.warning(L("Private messages are switched off, but this result was made with them. Run a new analysis to "
                      "apply the switch.", "私訊已關閉，但目前顯示的結果是包含私訊時產生的。請重新分析，開關才會生效。"))
@@ -754,7 +856,7 @@ def page_rights(tables: dict):
                  "回覆查閱申請用：工作台中關於此人的所有資料，包括每一次查看紀錄。可直接交給員工。"))
     who = st.selectbox(L("Employee", "員工"), employees.employee_id.tolist(), format_func=label, key="report-who")
     every = results(sorted(employees.department.unique()))      # all held data, also what the workspace hides
-    report = G.employee_report(who, every, H.load_followups(), data)
+    report = G.employee_report(who, every, H.load_followups(), data, H.load_feedback())
     held = [(L("Analysis results", "分析結果"), len(report["analysis"])),
             (L("Follow-up record", "追蹤紀錄"), 1 if report["follow_up"] else 0),
             (L("Logged looks at their results", "被查看次數"), len(report["views"])),

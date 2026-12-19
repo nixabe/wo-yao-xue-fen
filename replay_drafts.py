@@ -50,7 +50,7 @@ async def replay(saved: dict, db: Path, judge) -> list:
                 _, stats, baselines, context = await A.build_context(hub, ids)
                 drafts = [d for d in (A.parse_draft(raw, set(ids))[0] for raw in result["raw"]) if d]
                 audited = await coordinator._audit(hub, None, drafts, stats, baselines, context, A.BASE_SEED, judge)
-                departments[name] = {"employees": A.consistency_checker(audited)}
+                departments[name] = {"employees": A.consistency_checker(audited, stats, baselines)}
             card = analysis.scorecard(tables, departments)
             before = entry.get("scorecard", {})
             rounds.append({"departments": departments, "scorecard": card,

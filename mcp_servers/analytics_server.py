@@ -10,12 +10,11 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from mcp_servers.common import store
+from mcp_servers.common import store, word_count
 
 mcp = MCPServer("hr-analytics-server", instructions="Exact counts computed from company records.",
                 log_level="WARNING")
 
-SPLIT_DATE = "2026-09-16"      # first / second half of the month
 LATE_CHECKOUT = "20:00"
 NIGHT_FROM, NIGHT_TO = "21:00", "06:00"
 SOLE_OWNER_MIN = 3             # a system needs this many tickets before "only one person handles it" means anything
@@ -32,6 +31,7 @@ def _ratio(part: list, whole: list) -> float:
 def _stats(employee_id: str) -> dict:
     s = store()
     s.require_employee(employee_id)
+    split = s.window["split"]             # earlier half / recent half of the analysis window
     sent = [r for r in s.of(employee_id, "message") if r["sender_id"] == employee_id and not r["quarantined"]]
     tickets = s.of(employee_id, "ticket")
     days = s.of(employee_id, "attendance")
@@ -40,13 +40,13 @@ def _stats(employee_id: str) -> dict:
     personal = [r for r in leave if r["status"] == "personal_leave"]
     late = [r for r in present if r["check_out"] >= LATE_CHECKOUT]
     night = [r for r in sent if r["timestamp"][11:] >= NIGHT_FROM or r["timestamp"][11:] < NIGHT_TO]
-    first = [len(r["text"]) for r in sent if r["timestamp"][:10] < SPLIT_DATE]
-    second = [len(r["text"]) for r in sent if r["timestamp"][:10] >= SPLIT_DATE]
+    first = [len(r["text"]) for r in sent if r["timestamp"][:10] < split]
+    second = [len(r["text"]) for r in sent if r["timestamp"][:10] >= split]
     # Too few messages in either half would make the trend noise.
     change = round(mean(second) / mean(first) - 1, 2) if len(first) >= 5 and len(second) >= 5 else 0.0
 
     def words(first_half: bool):
-        counts = [len(r["text"].split()) for r in sent if (r["timestamp"][:10] < SPLIT_DATE) == first_half]
+        counts = [word_count(r["text"]) for r in sent if (r["timestamp"][:10] < split) == first_half]
         return round(mean(counts), 1) if counts else 0.0
 
     every_system = [r for r in s.records.values() if r["type"] == "ticket"]
@@ -76,6 +76,7 @@ def _stats(employee_id: str) -> dict:
         "avg_words_first_half": words(True),
         "avg_words_second_half": words(False),
         "sole_owner_systems": sole,
+        "window": dict(s.window),
         "examples": {
             "leave": ids(leave),
             "late_checkout": ids(late),
@@ -137,13 +138,16 @@ def count_events(employee_id: str, kind: str, date_from: str = "", date_to: str 
 @mcp.resource("hr://metrics/definitions", mime_type="application/json")
 def metric_definitions() -> dict[str, str]:
     """What each metric means, so the client can put the same definitions in front of the model."""
+    w = store().window
+    split = w["split"]
     return {
+        "window": f"all metrics cover {w['from']} to {w['to']} ({w['days']} days); the recent half starts {split}",
         "late_checkout_ratio": f"share of present days with check-out at {LATE_CHECKOUT} or later",
         "late_checkout_weeks": "number of calendar weeks with at least one such late check-out",
         "night_message_ratio": f"share of sent messages between {NIGHT_FROM} and {NIGHT_TO}",
-        "reply_length_change": f"mean message length from {SPLIT_DATE} compared with before it (-0.5 = half as long)",
-        "avg_words_first_half": f"mean words per sent message before {SPLIT_DATE}",
-        "avg_words_second_half": f"mean words per sent message from {SPLIT_DATE}",
+        "reply_length_change": f"mean message length from {split} compared with before it (-0.5 = half as long)",
+        "avg_words_first_half": f"mean words per sent message before {split} (a Chinese character counts as a word)",
+        "avg_words_second_half": f"mean words per sent message from {split}",
         "sole_owner_systems": f"systems whose tickets (at least {SOLE_OWNER_MIN}) all go to this person",
     }
 

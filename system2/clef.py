@@ -55,6 +55,7 @@ class ClefJudge:
         self.api_key = api_key or os.environ.get("CLEF_API_KEY", "")
         self.model = model or os.environ.get("CLEF_MODEL", "clef-flash")
         self.timeout = timeout
+        self.requests = 0               # decision requests: no tokens are generated, so they are counted instead
 
     def ask(self, state: str, questions: dict) -> dict:
         """questions: {name: {option: description}}. Returns {name: {option: probability}}."""
@@ -64,6 +65,7 @@ class ClefJudge:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         request = urllib.request.Request(self.url, json.dumps(body).encode("utf-8"), headers)
+        self.requests += 1              # one increment per request; a lost update under threads only undercounts
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 data = json.load(response)

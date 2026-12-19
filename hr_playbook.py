@@ -150,14 +150,82 @@ TEAM_PLAYBOOK_ZH = {
 }
 
 
+# Why HR disagrees with a result. The reason matters more than the count: it tells the maintainers what the
+# analysis cannot see.
+DISAGREE_REASONS = ["Context the records do not show", "The records are wrong or incomplete",
+                    "Normal for this role or this period", "Other"]
+DISAGREE_REASONS_ZH = {"Context the records do not show": "有紀錄看不到的背景（例如家庭、健康）",
+                       "The records are wrong or incomplete": "紀錄有誤或不完整",
+                       "Normal for this role or this period": "以這個職務或這段時期來說很正常",
+                       "Other": "其他"}
+
+
 def localized(zh: bool) -> dict:
     """The display texts in one language: signals, playbook, status guidance, follow-up state names."""
     if zh:
         return {"signals": SIGNALS_ZH, "playbook": PLAYBOOK_ZH, "guidance": STATUS_GUIDANCE_ZH,
-                "states": FOLLOWUP_STATES_ZH, "outcomes": OUTCOMES_ZH, "team": TEAM_PLAYBOOK_ZH}
+                "states": FOLLOWUP_STATES_ZH, "outcomes": OUTCOMES_ZH, "team": TEAM_PLAYBOOK_ZH,
+                "reasons": DISAGREE_REASONS_ZH}
     return {"signals": SIGNALS, "playbook": PLAYBOOK, "guidance": STATUS_GUIDANCE,
             "states": {s: s for s in FOLLOWUP_STATES}, "outcomes": {o: o or "(not set)" for o in OUTCOMES},
-            "team": TEAM_PLAYBOOK}
+            "team": TEAM_PLAYBOOK, "reasons": {r: r for r in DISAGREE_REASONS}}
+
+
+# ---------------------------------------------------------------- why a person has this risk level
+# system2.agents.rule_level decides the level; these are the words HR reads. "Colleagues" are the department
+# without this person, the baseline the Statistics Auditor compares with.
+CRITERION_TEXT = {
+    "sustained_late": ("late check-outs {value:.0%} over {weeks} weeks (colleagues {department:.0%})",
+                       "晚下班比例 {value:.0%}，分布在 {weeks} 週（同部門其他人 {department:.0%}）"),
+    "night_messages": ("night messages {value:.0%} (colleagues {department:.0%})",
+                       "深夜訊息比例 {value:.0%}（同部門其他人 {department:.0%}）"),
+    "personal_leave": ("{value} personal leave days (colleagues average {department:g})",
+                       "事假 {value} 天（同部門其他人平均 {department:g} 天）"),
+    "reply_drop": ("messages {value:+.0%} in length in the recent half", "近半期訊息長度 {value:+.0%}"),
+}
+
+
+def level_reason(item: dict, zh: bool = False) -> str:
+    """The rule behind the risk level, with the numbers that triggered it; "" when there is nothing to explain."""
+    basis = item.get("level_basis")
+    if not basis or basis.get("rule") not in ("high", "medium"):
+        return ""
+    met = [CRITERION_TEXT[c["criterion"]][zh].format(**c) for c in basis.get("criteria", [])]
+    n, chat = len(met), basis.get("chat_sentences", 0)
+    if zh:
+        listed = "；".join(met)
+        if basis["rule"] == "high":
+            return f"高風險：符合 {n} 條統計規則：{listed}。另有 {chat} 句已查核的對話內容佐證。"
+        why = f"只符合 {n} 條統計規則" if n < 2 else "沒有已查核的對話內容佐證"
+        return f"中風險：{listed}。未列為高風險，因為{why}（高風險需至少 2 條統計規則，並有對話佐證）。"
+    listed = "; ".join(met)
+    if basis["rule"] == "high":
+        return f"High: {n} statistical rules met: {listed}. Also {chat} confirmed sentence(s) from chat messages."
+    why = f"only {n} statistical rule is met" if n < 2 else "no confirmed sentence comes from chat messages"
+    return (f"Medium: {listed}. Not high because {why} (high needs at least 2 statistical rules and support "
+            "from chat messages).")
+
+
+def with_rule_levels(employees: list) -> list:
+    """Results saved before the levels were rule-based get the rule's level, so the demo data follows the same
+    rules as a new analysis. Cases the runs disagreed on stay "uncertain"."""
+    from mcp.server.mcpserver.exceptions import ToolError
+    from mcp_servers.analytics_server import _stats, department_baseline
+    from mcp_servers.common import store
+    from system2.agents import rule_level
+
+    out = []
+    for item in employees:
+        if "level_basis" not in item and item.get("status") != "uncertain":
+            try:
+                eid = item["employee_id"]
+                base = department_baseline(store().employees[eid]["department"], eid)
+                ruled = rule_level(item.get("risk_types", []), item.get("claims", []), _stats(eid), base)
+                item = {**item, **ruled, "analyst_levels": [item.get("risk_level")]}
+            except (KeyError, ToolError):       # an employee the current database does not have: leave as saved
+                pass
+        out.append(item)
+    return out
 
 
 # ---------------------------------------------------------------- the saved analysis
@@ -171,7 +239,7 @@ def load_saved_run(path: Path = SAVED_RUN) -> dict:
         return {}
     out = {}
     for dept, r in repeats[0].get("departments", {}).items():
-        out[dept] = {"employees": r.get("employees", []), "security_events": r.get("security_events", []),
+        out[dept] = {"employees": with_rule_levels(r.get("employees", [])), "security_events": r.get("security_events", []),
                      "seconds": r.get("seconds"), "runs": data.get("runs"), "source": SAVED_RUN_LABEL,
                      "direct_messages": True}
     return out
@@ -209,7 +277,8 @@ def read_from_messages(item: dict) -> int:
 # ---------------------------------------------------------------- analyses run in the workspace
 # What HR needs from a System 2 result. The prompt, raw replies and tool trace stay out: they are large and
 # hold record text the workspace does not need to keep.
-KEPT_FIELDS = ("employees", "security_events", "runs", "failed_runs", "judge", "direct_messages", "seconds")
+KEPT_FIELDS = ("employees", "security_events", "runs", "failed_runs", "judge", "direct_messages", "seconds", "usage",
+               "context_chars", "screened_out")
 
 
 def analyses_path() -> Path:
@@ -249,7 +318,8 @@ def latest_results() -> dict:
     """{department: result}: the latest workspace analysis of each department, or the saved live run (demo data)
     for a department not analysed in the workspace yet."""
     out = load_saved_run()
-    out.update(load_analyses())
+    for dept, result in load_analyses().items():
+        out[dept] = {**result, "employees": with_rule_levels(result.get("employees", []))}
     return out
 
 
@@ -321,6 +391,129 @@ def write_followups(records: dict) -> None:
 
 def followup_status(records: dict, employee_id: str) -> str:
     return records.get(employee_id, {}).get("status", "Not started")
+
+
+# ---------------------------------------------------------------- the weekly digest
+def weekly_digest(results: dict, followups: dict, today: str, zh: bool = False, people: bool = True) -> str:
+    """A short Markdown summary to paste into an email or a Teams or Slack channel, so HR need not open a new site.
+
+    It holds counts and employee IDs only: no names, no sentences about anyone and no records, so forwarding it
+    does not spread personal data. people=False (the executive view) leaves the IDs out as well."""
+    items = [(d, i) for d, r in sorted(results.items()) for i in r.get("employees", []) if needs_attention(i)]
+    high = [(d, i) for d, i in items if i.get("risk_level") == "high"]
+    medium = [(d, i) for d, i in items if i.get("risk_level") == "medium"]
+    key = [(d, i) for d, i in items if i.get("risk_types") == ["key_person"]]
+    check = [(d, i) for d, i in items if i.get("status") in STATUS_GUIDANCE]
+    open_ = [(d, i) for d, i in items if followup_status(followups, i["employee_id"]) in OPEN_STATES]
+    overdue = [(d, i) for d, i in open_
+               if followups.get(i["employee_id"], {}).get("next_date") and followups[i["employee_id"]]["next_date"] < today]
+
+    def ids(rows):
+        return ", ".join(f"{i['employee_id']} ({d})" for d, i in rows) if people and rows else ""
+
+    if zh:
+        lines = [f"**人員訊號週報 · {today}**", "",
+                 f"- 高風險：{len(high)} 人" + (f"：{ids(high)}" if ids(high) else ""),
+                 f"- 中風險：{len(medium)} 人" + (f"：{ids(medium)}" if ids(medium) else ""),
+                 f"- 關鍵人物：{len(key)} 人" + (f"：{ids(key)}" if ids(key) else ""),
+                 f"- 需人工確認：{len(check)} 人" + (f"：{ids(check)}" if ids(check) else ""),
+                 f"- 未結案追蹤：{len(open_)} 件，其中逾期 {len(overdue)} 件" + (f"：{ids(overdue)}" if ids(overdue) else ""),
+                 "", "細節、證據與建議的下一步請到 HR 工作台查看（查看個人結果需選擇用途並留下紀錄）。",
+                 "本摘要只含人數與員工編號，不含姓名或任何關於個人的內容；結果僅供關心與支持，不得用於考績、薪資或升遷。"]
+    else:
+        lines = [f"**People signals, week of {today}**", "",
+                 f"- High risk: {len(high)}" + (f": {ids(high)}" if ids(high) else ""),
+                 f"- Medium risk: {len(medium)}" + (f": {ids(medium)}" if ids(medium) else ""),
+                 f"- Key people: {len(key)}" + (f": {ids(key)}" if ids(key) else ""),
+                 f"- To check by hand: {len(check)}" + (f": {ids(check)}" if ids(check) else ""),
+                 f"- Open follow-ups: {len(open_)}, {len(overdue)} overdue" + (f": {ids(overdue)}" if ids(overdue) else ""),
+                 "", "Details, evidence and suggested next steps are in the HR workspace (opening a person asks for "
+                 "the purpose and is logged).",
+                 "This summary holds counts and employee IDs only: no names and nothing written about anyone. Results "
+                 "are for support only, never for performance reviews, pay or promotion."]
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------- when HR disagrees with the analysis
+def feedback_path() -> Path:
+    return Path(os.environ.get("TALENT_FEEDBACK_PATH") or ROOT / "data" / "feedback.json")
+
+
+def load_feedback() -> dict:
+    """{employee_id: [{"time", "by", "department", "signals", "level", "reason", "note", "withdrawn"}]}, without
+    entries past the retention date (those are deleted from the file)."""
+    path = feedback_path()
+    if not path.exists():
+        return {}
+    try:
+        records = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+    from hr_governance import purge_feedback       # imported here: hr_governance does not depend on this module
+    kept = purge_feedback(records)
+    if kept != records:
+        write_feedback(kept)
+    return kept
+
+
+def write_feedback(records: dict) -> None:
+    path = feedback_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def save_disagreement(employee_id: str, department: str, item: dict, reason: str, note: str, by: str) -> dict:
+    """HR says the result about this person is wrong. Kept with the signals and level it was about, so it can be
+    replayed as a test case; the result itself is not changed."""
+    if reason not in DISAGREE_REASONS:
+        raise ValueError(f"Unknown reason {reason!r}")
+    entry = {"time": datetime.now().strftime("%Y-%m-%d %H:%M"), "by": by, "department": department,
+             "signals": [t for t in item.get("risk_types", []) if t not in HIDDEN_IN_WORKSPACE],
+             "level": item.get("risk_level", ""), "status": item.get("status", ""), "reason": reason,
+             "note": note.strip(), "withdrawn": False}
+    records = load_feedback()
+    records.setdefault(employee_id, []).append(entry)
+    write_feedback(records)
+    return entry
+
+
+def withdraw_disagreement(employee_id: str) -> None:
+    records = load_feedback()
+    for entry in records.get(employee_id, []):
+        entry["withdrawn"] = True
+    write_feedback(records)
+
+
+def active_disagreement(records: dict, employee_id: str) -> dict | None:
+    """The latest disagreement about this person that has not been withdrawn."""
+    live = [e for e in records.get(employee_id, []) if not e.get("withdrawn")]
+    return live[-1] if live else None
+
+
+def track_record(items: dict, followups: dict, feedback: dict) -> dict:
+    """How the signals held up, per signal: {signal: {"useful": n, "wrong": m}}, plus {"flagged", "disagreed"}.
+
+    items: {employee_id: result item} of the people the workspace flagged. A signal counts as wrong when HR
+    disagreed with it or closed the follow-up as "Signal was wrong", and as useful when the follow-up was closed
+    with any other outcome. Open cases count for neither."""
+    per = {}
+    disagreed = 0
+    for eid, item in items.items():
+        signals = [t for t in item.get("risk_types", []) if t not in HIDDEN_IN_WORKSPACE]
+        objection = active_disagreement(feedback, eid)
+        outcome = followups.get(eid, {}).get("outcome", "")
+        disagreed += bool(objection)
+        verdict = "wrong" if objection or outcome == "Signal was wrong" else ("useful" if outcome else None)
+        for t in (objection or {}).get("signals") or signals:
+            if verdict:
+                per.setdefault(t, {"useful": 0, "wrong": 0})[verdict] += 1
+    return {"signals": per, "flagged": len(items), "disagreed": disagreed}
+
+
+def disagreement_rows(feedback: dict) -> list:
+    """Every disagreement, one row each: test cases for the team that maintains the analysis."""
+    return [{"employee_id": eid, **{k: (", ".join(v) if isinstance(v, list) else v) for k, v in e.items()}}
+            for eid, entries in feedback.items() for e in entries]
 
 
 def outcome_counts(records: dict) -> dict:

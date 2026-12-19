@@ -7,7 +7,8 @@ import streamlit as st
 import analysis as A
 import llm
 import ui
-from system2.agents import is_causal
+from system2 import usage as U
+from system2.agents import describe_level, is_causal
 from system2.chat import Chat
 from system2.coordinator import analyze_sync
 from ui import chip, chips, esc
@@ -64,6 +65,11 @@ def _employee_card(item: dict, names: dict):
         else:
             ui.show(f'<p class="summary">{esc(item["summary"])}</p>')
         ui.show(f'<p class="summary"><b>Why:</b> {esc(item["reason"])}</p>')
+        if item.get("level_basis"):
+            analyst = ", ".join(item.get("analyst_levels") or [])
+            ui.show(f'<p class="summary"><b>Level rule:</b> {esc(describe_level(item["level_basis"]))}'
+                    + (f' <span class="muted">(Analyst drafts said: {esc(analyst)})</span>' if analyst else "")
+                    + '</p>')
         if item["status"] == "uncertain":
             st.warning("The runs disagree. Do not act on this without checking the records yourself.")
         if item["vetoed"]:
@@ -84,6 +90,17 @@ def _show(key: str, result: dict, tables: dict, names: dict, s1_results: dict):
               ("Needs review", sum(i["status"] == "needs review" for i in items)),
               ("Rejected by auditors", rejected, "high" if rejected else "low"),
               ("Time", f"{result['seconds']:.0f} s", "key", f"{result['runs']} run(s)")])
+    if result.get("screened_out"):
+        st.caption(f"Pre-screen: {len(result['screened_out'])} people meet no statistical criterion and were not "
+                   "sent to the model: " + ", ".join(x["employee_id"] for x in result["screened_out"]))
+    usage = result.get("usage")
+    if usage:
+        usd = U.cost(usage, st.session_state.get("price_in", 0.0), st.session_state.get("price_out", 0.0))
+        st.caption(f"Tokens: {usage['input_tokens']:,} in, {usage['output_tokens']:,} out "
+                   f"(Analyst {usage['analyst']['calls']} calls, judge {usage['judge']['calls']} calls"
+                   + (f", {usage['decision_requests']} decision requests" if usage.get("decision_requests") else "")
+                   + ")" + (f" ≈ US${usd:.3f}" if usd is not None else " · set prices under Cost in the sidebar")
+                   + f" · prompt {result.get('context_chars', 0):,} characters")
     st.caption(f"Judge: {result.get('judge', 'same model as the Analyst')}")
     for e in result["security_events"]:
         st.error(f"Security event: record {e['record_id']}, posted from {e['posted_from']} "

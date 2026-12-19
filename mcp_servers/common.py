@@ -7,12 +7,17 @@ Three rules are enforced here, once, so that no tool can forget them:
   3. Instruction-like text (prompt injection) is withheld and reported, never passed on as data.
 A fourth rule is HR's choice: with TALENT_EXCLUDE_DIRECT=1, private (direct) messages are not loaded at all, so
 no tool, statistic or citation can use them.
+
+Only records inside the analysis window are loaded: the last TALENT_WINDOW_DAYS days (default 30) up to
+TALENT_AS_OF (default: the last attendance day in the data). The window rolls with the data, so the same code
+runs every month on a company's growing history.
 """
 import os
 import re
 import sqlite3
 from collections import Counter
 from contextlib import closing
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -53,6 +58,50 @@ def exclude_direct() -> bool:
     return os.environ.get("TALENT_EXCLUDE_DIRECT") == "1"
 
 
+# ---------------------------------------------------------------- analysis window
+WINDOW_DAYS = 30
+DAY_STARTS = "06:00"            # a message sent before 06:00 belongs to the previous working day (the night before)
+
+
+def window_settings() -> tuple:
+    """(as_of or "", days) from TALENT_AS_OF and TALENT_WINDOW_DAYS."""
+    as_of = os.environ.get("TALENT_AS_OF", "").strip()
+    if as_of:
+        date.fromisoformat(as_of)                       # raises ValueError on a malformed date
+    days = int(os.environ.get("TALENT_WINDOW_DAYS") or WINDOW_DAYS)
+    if days < 2:
+        raise ValueError("TALENT_WINDOW_DAYS must be at least 2: the window is compared half against half")
+    return as_of, days
+
+
+def work_date(timestamp: str) -> str:
+    """The working day a timestamp belongs to: 'YYYY-MM-DD HH:MM' before 06:00 counts for the day before."""
+    day, clock = timestamp[:10], timestamp[11:16]
+    if clock and clock < DAY_STARTS:
+        return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+    return day
+
+
+def make_window(last_day: str, days: int) -> dict:
+    """The last `days` days up to and including `last_day`, split into an earlier and a recent half.
+    For September 2026 and 30 days: from 09-01, recent half from 09-16, to 09-30."""
+    end = date.fromisoformat(last_day)
+    start = end - timedelta(days=days - 1)
+    return {"from": start.isoformat(), "split": (start + timedelta(days=days // 2)).isoformat(),
+            "to": end.isoformat(), "days": days}
+
+
+# ---------------------------------------------------------------- text length in any language
+_CJK = "\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af"
+_TOKEN = re.compile(f"[{_CJK}]|[^\\s{_CJK}]+")
+
+
+def word_count(text: str) -> int:
+    """Words in a message. Chinese and Japanese are written without spaces, so each character counts as one word;
+    elsewhere a word is a run of non-space characters, exactly as str.split() counts it."""
+    return len(_TOKEN.findall(text or ""))
+
+
 def _rows(con, sql: str) -> list:
     return [dict(r) for r in con.execute(sql)]
 
@@ -60,7 +109,7 @@ def _rows(con, sql: str) -> list:
 class Store:
     """All records of the company, anonymized and guarded, loaded once per server process."""
 
-    def __init__(self, path: Path, skip_direct: bool = False):
+    def __init__(self, path: Path, skip_direct: bool = False, as_of: str = "", days: int = WINDOW_DAYS):
         if not path.exists():
             raise FileNotFoundError(f"Database not found: {path}. Run `python generate_data.py` first.")
         with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as con:
@@ -69,6 +118,15 @@ class Store:
             messages = _rows(con, "SELECT * FROM messages ORDER BY message_id")
             tickets = _rows(con, "SELECT * FROM tickets ORDER BY ticket_id")
             attendance = _rows(con, "SELECT * FROM attendance ORDER BY record_id")
+
+        # The window ends on the last working day in the data, unless HR chose another day.
+        last = as_of or max([a["date"] for a in attendance] or [work_date(m["timestamp"]) for m in messages]
+                            or [t["created"] for t in tickets] or [date.today().isoformat()])
+        self.window = w = make_window(last, days)
+        messages = [m for m in messages if w["from"] <= work_date(m["timestamp"]) <= w["to"]]
+        attendance = [a for a in attendance if w["from"] <= a["date"] <= w["to"]]
+        # A ticket counts while it was open at some point in the window.
+        tickets = [t for t in tickets if t["created"][:10] <= w["to"] and (not t["closed"] or t["closed"][:10] >= w["from"])]
 
         self._names = {e["name"]: e["employee_id"] for e in employees}
         # Longest first, so a name that contains another name is replaced as a whole.
@@ -131,9 +189,9 @@ class Store:
 
 
 @lru_cache(maxsize=4)
-def _load(path: str, skip_direct: bool) -> Store:
-    return Store(Path(path), skip_direct)
+def _load(path: str, skip_direct: bool, as_of: str, days: int) -> Store:
+    return Store(Path(path), skip_direct, as_of, days)
 
 
 def store() -> Store:
-    return _load(str(db_path().resolve()), exclude_direct())
+    return _load(str(db_path().resolve()), exclude_direct(), *window_settings())

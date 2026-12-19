@@ -156,8 +156,9 @@ def _now() -> str:
 
 
 # ---------------------------------------------------------------- view log
-ACTIONS = {"view": "Viewed results", "follow-up": "Saved a follow-up", "analysis": "Ran an analysis"}
-ACTIONS_ZH = {"view": "查看結果", "follow-up": "儲存追蹤", "analysis": "執行分析"}
+ACTIONS = {"view": "Viewed results", "follow-up": "Saved a follow-up", "analysis": "Ran an analysis",
+           "disagreement": "Disagreed with a result"}
+ACTIONS_ZH = {"view": "查看結果", "follow-up": "儲存追蹤", "analysis": "執行分析", "disagreement": "不同意分析結果"}
 
 
 def log_access(role: str, department: str, purpose: str, employee_ids: list, action: str = "view") -> dict:
@@ -231,6 +232,14 @@ def expired(run_date: str, today: date | None = None, retention_days: int = RETE
     return (today or date.today()) >= expires_on(run_date, retention_days)
 
 
+def purge_feedback(feedback: dict, today: date | None = None, days: int | None = None) -> dict:
+    """HR's disagreements, without those past the retention date (they hold notes about a person)."""
+    today = today or date.today()
+    days = days if days is not None else load().get("retention_days", RETENTION_DAYS)
+    kept = {e: [x for x in entries if not expired(x["time"], today, days)] for e, entries in feedback.items()}
+    return {e: entries for e, entries in kept.items() if entries}
+
+
 def purge(followups: dict, today: date | None = None) -> tuple:
     """Delete what is past its retention date. Returns (follow-ups kept, governance data kept, counts deleted).
     Follow-ups and closed requests follow retention_days; the view log follows ACCESS_LOG_DAYS."""
@@ -249,9 +258,10 @@ def purge(followups: dict, today: date | None = None) -> tuple:
 
 
 # ---------------------------------------------------------------- what the system holds about one employee
-def employee_report(employee_id: str, results: dict, followups: dict, data: dict | None = None) -> dict:
+def employee_report(employee_id: str, results: dict, followups: dict, data: dict | None = None,
+                    feedback: dict | None = None) -> dict:
     """Everything the workspace holds about one person, for an access request: analysis items, the follow-up
-    record, every logged look at their results and their own requests."""
+    record, HR's disagreements with the analysis, every logged look at their results and their own requests."""
     data = data or load()
     items = [{"department": d, **i} for d, r in results.items() for i in r.get("employees", [])
              if i["employee_id"] == employee_id]
@@ -264,6 +274,7 @@ def employee_report(employee_id: str, results: dict, followups: dict, data: dict
                       "statements": [c["text"] for c in i.get("claims", [])],
                       "records_cited": sorted({e["record_id"] for e in i.get("evidence", [])})} for i in items],
         "follow_up": followups.get(employee_id),
+        "hr_disagreements": (feedback or {}).get(employee_id, []),
         "views": access_log_for(employee_id, data),
         "requests": [r for r in data["requests"] if r["employee_id"] == employee_id],
     }

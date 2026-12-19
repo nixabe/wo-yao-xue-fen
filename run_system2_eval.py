@@ -46,6 +46,8 @@ def summarise(result: dict) -> dict:
         "needs_review": [i["employee_id"] for i in items if i["status"] == "needs review"],
         "seconds": result["seconds"],
         "context_chars": result["context_chars"],
+        "usage": result.get("usage"),
+        "screened_out": result.get("screened_out", []),
         "tool_calls": len(result["trace"]),
         "llm_tool_calls": [f"{t['tool']} {t['args']}" for t in result["trace"] if t["agent"] == "analyst_llm"],
         "failed_runs": len(result["failed_runs"]),

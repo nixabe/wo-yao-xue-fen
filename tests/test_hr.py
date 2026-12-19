@@ -202,3 +202,60 @@ class StoredAnalyses(unittest.TestCase):
         self.assertEqual(G.access_log_for("E032")[0]["action"], "analysis")
         with self.assertRaises(ValueError):
             G.log_access("hr", "Sales", "", ["E032"])         # looking at results always needs a purpose
+
+
+class Disagreements(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["TALENT_FEEDBACK_PATH"] = str(Path(self.tmp.name) / "feedback.json")
+        os.environ["TALENT_GOVERNANCE_PATH"] = str(Path(self.tmp.name) / "governance.json")
+
+    def tearDown(self):
+        os.environ.pop("TALENT_FEEDBACK_PATH", None)
+        os.environ.pop("TALENT_GOVERNANCE_PATH", None)
+        self.tmp.cleanup()
+
+    def test_kept_with_what_it_was_about_and_can_be_withdrawn(self):
+        item = {"risk_types": ["attrition", "low_performance"], "risk_level": "medium", "status": "confirmed"}
+        H.save_disagreement("E032", "Sales", item, "Context the records do not show", "Family move", "hr")
+        current = H.active_disagreement(H.load_feedback(), "E032")
+        self.assertEqual((current["signals"], current["level"]), (["attrition"], "medium"))   # hidden signal left out
+        H.withdraw_disagreement("E032")
+        self.assertIsNone(H.active_disagreement(H.load_feedback(), "E032"))
+        self.assertEqual(len(H.disagreement_rows(H.load_feedback())), 1)                   # still a test case
+        with self.assertRaises(ValueError):
+            H.save_disagreement("E032", "Sales", item, "Because I say so", "", "hr")
+
+    def test_track_record_per_signal(self):
+        items = {"E032": {"risk_types": ["attrition"]}, "E012": {"risk_types": ["burnout"]},
+                 "E044": {"risk_types": ["attrition"]}}
+        H.save_disagreement("E032", "Sales", items["E032"], "Normal for this role or this period", "", "hr")
+        follow = {"E012": {"outcome": "Workload or role adjusted"}, "E044": {"outcome": ""}}     # E044 still open
+        record = H.track_record(items, follow, H.load_feedback())
+        self.assertEqual(record["signals"], {"attrition": {"useful": 0, "wrong": 1},
+                                             "burnout": {"useful": 1, "wrong": 0}})
+        self.assertEqual((record["disagreed"], record["flagged"]), (1, 3))
+
+    def test_old_disagreements_expire_and_employees_can_see_them(self):
+        H.write_feedback({"E001": [{"time": "2025-01-01 10:00", "reason": "Other"}]})
+        self.assertEqual(H.load_feedback(), {})
+        H.save_disagreement("E032", "Sales", {"risk_types": ["attrition"]}, "Other", "", "hr")
+        report = G.employee_report("E032", H.load_saved_run(), {}, feedback=H.load_feedback())
+        self.assertEqual(report["hr_disagreements"][0]["reason"], "Other")
+        G.log_access("hr", "Sales", "support", ["E032"], action="disagreement")
+
+
+class WeeklyDigest(unittest.TestCase):
+    def test_counts_and_ids_only(self):
+        import analysis
+        results = H.load_saved_run()
+        follow = {"E012": {"status": "In progress", "next_date": "2026-12-01"}}
+        digest = H.weekly_digest(results, follow, "2026-12-19", zh=True)
+        self.assertIn("E012 (R&D)", digest)
+        self.assertIn("逾期 1 件", digest)
+        names = analysis.load_tables()["employees"].name.tolist()
+        claims = [c["text"] for r in results.values() for i in r["employees"] for c in i.get("claims", [])]
+        self.assertFalse(any(n in digest for n in names))                 # safe to forward: no names ...
+        self.assertFalse(any(c in digest for c in claims))                # ... and nothing written about anyone
+        executive = H.weekly_digest(results, follow, "2026-12-19", people=False)
+        self.assertNotIn("E012", executive)

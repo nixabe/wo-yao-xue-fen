@@ -9,6 +9,9 @@ A conversation with tool calling for the same providers as llm.py.
 
 `temperature` and `seed` pin the sampling so that the same input gives the same answer as far as the server
 allows. A provider that rejects one of them is asked again without it, and `sampling_ignored` says so.
+
+`usage` counts the tokens of every completion ({"input_tokens", "output_tokens", "calls"}), so an analysis can say
+what it cost. A server that reports no usage counts the call with zero tokens.
 """
 import json
 import re
@@ -45,6 +48,7 @@ class Chat:
         if seed is not None and provider != "Claude":        # the Claude API has no seed
             self.sampling["seed"] = seed
         self.messages = []
+        self.usage = {"input_tokens": 0, "output_tokens": 0, "calls": 0}
         if provider in SELF_HOSTED:
             from openai import OpenAI
             self.client = OpenAI(api_key=api_key or "no-key", base_url=self_hosted_url(provider, base_url))
@@ -70,6 +74,11 @@ class Chat:
             self.messages += [{"role": "tool", "tool_call_id": cid, "content": content} for cid, content in results]
         return self._complete()
 
+    def _count(self, input_tokens, output_tokens) -> None:
+        self.usage["calls"] += 1
+        self.usage["input_tokens"] += int(input_tokens or 0)
+        self.usage["output_tokens"] += int(output_tokens or 0)
+
     def _complete(self) -> Turn:
         return self._claude() if self.provider == "Claude" else self._openai()
 
@@ -91,6 +100,8 @@ class Chat:
         resp = self._create(self.client.messages.create, model=self.model, max_tokens=self.max_tokens,
                             system=self.system, messages=self.messages, **kwargs)
         self.messages.append({"role": "assistant", "content": resp.content})
+        usage = getattr(resp, "usage", None)
+        self._count(getattr(usage, "input_tokens", 0), getattr(usage, "output_tokens", 0))
         return Turn("".join(b.text for b in resp.content if b.type == "text"),
                     [Call(b.id, b.name, dict(b.input)) for b in resp.content if b.type == "tool_use"])
 
@@ -111,6 +122,8 @@ class Chat:
                 raise
             self.tools, self.tools_unavailable = [], True
             resp = self._create(self.client.chat.completions.create, model=self.model, messages=messages)
+        usage = getattr(resp, "usage", None)
+        self._count(getattr(usage, "prompt_tokens", 0), getattr(usage, "completion_tokens", 0))
         msg = resp.choices[0].message
         calls = []
         for tc in msg.tool_calls or []:

@@ -13,6 +13,7 @@ import sys
 import time
 
 from system2 import agents as A
+from system2 import usage as U
 from system2.hub import ToolHub
 
 
@@ -36,13 +37,14 @@ async def _analyst_run(hub, chat_factory, prompt, scope, seed):
             else:
                 results.append((call.id, await A.run_tool_for_analyst(hub, call.name, call.args, scope)))
         turn = await asyncio.to_thread(chat.reply, results)
-    return turn.text, getattr(chat, "tools_unavailable", False), getattr(chat, "sampling_ignored", False)
+    return (turn.text, getattr(chat, "tools_unavailable", False), getattr(chat, "sampling_ignored", False),
+            getattr(chat, "usage", None))
 
 
-async def _judge(chat_factory, items, facts, judge_context, seed, judge=None) -> list:
+async def _judge(chat_factory, items, facts, judge_context, seed, judge=None, meter=None) -> list:
     """Verdicts for [(employee_id, claim)], in batches. A batch whose reply cannot be read is asked once more.
     `judge` is a decision model with .verdicts(items, facts, context) (system2.clef.ClefJudge); without one the
-    chat model judges."""
+    chat model judges. The tokens of the chat judge are added to `meter`."""
     if judge is not None:
         return await asyncio.to_thread(judge.verdicts, items, facts, judge_context)
 
@@ -52,7 +54,11 @@ async def _judge(chat_factory, items, facts, judge_context, seed, judge=None) ->
         for attempt in range(2):            # the second attempt has another seed, or it would repeat the first
             try:
                 judge = chat_factory(A.JUDGE_SYSTEM, [], temperature=A.JUDGE_TEMPERATURE, seed=seed + attempt)
-                reply = await asyncio.to_thread(judge.send, prompt)
+                try:
+                    reply = await asyncio.to_thread(judge.send, prompt)
+                finally:
+                    if meter is not None:
+                        U.add(meter, getattr(judge, "usage", None))
             except Exception as exc:        # a lost judge call leaves claims marked "unchecked"; it loses no run
                 reply = type("Reply", (), {"text": f"judge call failed: {exc}"})
             verdicts = A.judge_verdicts(reply.text, batch)
@@ -64,7 +70,7 @@ async def _judge(chat_factory, items, facts, judge_context, seed, judge=None) ->
     return [v for batch in await asyncio.gather(*map(one, batches)) for v in batch]
 
 
-async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed, judge=None) -> list:
+async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed, judge=None, meter=None) -> list:
     """Audit all drafts together.
 
     Code checks run per draft. The judge then reads every distinct surviving sentence once, so the same sentence
@@ -89,7 +95,8 @@ async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context, see
             for claim in item["claims"]:
                 pool.setdefault((eid, claim["text"]), claim)
     to_judge = [(eid, claim) for (eid, _), claim in pool.items()]
-    verdicts = dict(zip(pool, await _judge(chat_factory, to_judge, facts, judge_context, seed, judge))) if to_judge else {}
+    verdicts = dict(zip(pool, await _judge(chat_factory, to_judge, facts, judge_context, seed, judge, meter))) \
+        if to_judge else {}
 
     survivors = set()                           # employees with at least one sentence left in any draft
     for run in audited:
@@ -110,8 +117,10 @@ async def _audit(hub, chat_factory, drafts, stats, baselines, judge_context, see
                 vetoed += [(t, "no claim with valid evidence is left in any run") for t in supported]
                 supported = []
             item["risk_types"], item["vetoed"] = supported, vetoed
-            if not A.AT_RISK_TYPES & set(supported):
-                item["risk_level"] = "low"
+            # The Analyst proposes labels; whether this draft counts as "at risk" depends only on whether an
+            # attrition or burnout label survived. The final level is set by rules in the consistency check.
+            item["analyst_level"] = item["risk_level"]
+            item["risk_level"] = "medium" if A.AT_RISK_TYPES & set(supported) else "low"
             item["rejected"] += [{"auditor": "Statistics", "claim": f"risk type: {t}", "reason": why,
                                   "error_type": "logic error"} for t, why in vetoed]
     return audited
@@ -138,13 +147,23 @@ async def _log_findings(hub, label, events, merged, failed_runs):
 
 
 async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis", log: bool = True,
-                  seed: int = A.BASE_SEED, judge=None, direct_messages: bool = True) -> dict:
+                  seed: int = A.BASE_SEED, judge=None, direct_messages: bool = True, prescreen: bool = True) -> dict:
     """direct_messages=False starts the servers without private messages: they are never loaded, so neither the
-    model, the statistics nor the evidence can use them."""
+    model, the statistics nor the evidence can use them.
+    prescreen=True leaves out people for whom no statistical criterion is met (agents.prescreen): no label could
+    stand for them, so the model does not read them. If nobody is left, no model is called at all."""
     started = time.time()
     ids = list(dict.fromkeys(ids))
     async with ToolHub(env={"TALENT_EXCLUDE_DIRECT": "0" if direct_messages else "1"}) as hub:
-        events = await A.injection_guard(hub, ids)
+        events = await A.injection_guard(hub, ids)          # every person is scanned, screened or not
+        screened_out = []
+        if prescreen:
+            ids, screened_out = await A.prescreen(hub, ids)
+        if not ids:
+            if log:
+                await _log_findings(hub, label, events, [], [])
+            return _nothing_to_read(events, screened_out, direct_messages, started, hub,
+                                    await hub.read("coordinator", "log://findings/summary"))
         context, stats, baselines, judge_context = await A.build_context(hub, ids)
         prompt = A.ANALYST_TASK + "\n\n" + context
 
@@ -153,11 +172,13 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
                                        return_exceptions=True)
         drafts, failed, raw = [], [], []
         tools_unavailable = sampling_ignored = False
+        analyst_usage, judge_usage = U.empty(), U.empty()
         for reply in replies:
             if isinstance(reply, BaseException):     # one lost run should not lose the others
                 failed.append(f"{type(reply).__name__}: {reply}")
                 continue
-            text, no_tools, unpinned = reply
+            text, no_tools, unpinned, used = reply
+            U.add(analyst_usage, used)
             tools_unavailable |= no_tools
             sampling_ignored |= unpinned
             raw.append(text)
@@ -168,9 +189,9 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
             drafts.append(draft)
         if not drafts:
             raise AnalysisFailed(f"No run returned a readable answer: {failed[0] if failed else 'no runs'}")
-        audited = await _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed, judge)
+        audited = await _audit(hub, chat_factory, drafts, stats, baselines, judge_context, seed, judge, judge_usage)
 
-        merged = A.consistency_checker(audited)
+        merged = A.consistency_checker(audited, stats, baselines)
         if log:
             await _log_findings(hub, label, events, merged, failed)
         log_summary = await hub.read("coordinator", "log://findings/summary")
@@ -189,11 +210,22 @@ async def analyze(ids: list, chat_factory, runs: int = 3, label: str = "analysis
             "sampling": {"seed": seed, "analyst_temperature": A.ANALYST_TEMPERATURE,
                          "judge_temperature": A.JUDGE_TEMPERATURE, "ignored_by_model": sampling_ignored},
             "seconds": round(time.time() - started, 1),
+            "usage": U.summary(analyst_usage, judge_usage, getattr(judge, "requests", 0)),
+            "screened_out": screened_out,
             "context_chars": len(prompt),
             "prompt": prompt,
             "raw": raw,
             "trace": hub.trace,
         }
+
+
+def _nothing_to_read(events, screened_out, direct_messages, started, hub, log_summary) -> dict:
+    """The result when the pre-screen left nobody: the numbers show no criterion for anyone, so no model is asked."""
+    return {"employees": [], "security_events": events, "log_summary": log_summary, "unchecked_claims": 0,
+            "resources": hub.resource_uris, "runs": 0, "failed_runs": [], "tools_unavailable": False,
+            "judge": "not needed", "direct_messages": direct_messages, "sampling": {},
+            "seconds": round(time.time() - started, 1), "usage": U.summary(U.empty(), U.empty()),
+            "screened_out": screened_out, "context_chars": 0, "prompt": "", "raw": [], "trace": hub.trace}
 
 
 def analyze_sync(ids: list, chat_factory, **kwargs) -> dict:

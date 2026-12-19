@@ -1,0 +1,323 @@
+{
+  "system2_results_v2.json": {
+    "departments": {
+      "Customer Support": {
+        "people": 12,
+        "sent_to_model": 1,
+        "prompt_chars_all": 16894,
+        "prompt_chars_screened": 4048
+      },
+      "Management": {
+        "people": 6,
+        "sent_to_model": 0,
+        "prompt_chars_all": 6775,
+        "prompt_chars_screened": 0
+      },
+      "Product": {
+        "people": 8,
+        "sent_to_model": 0,
+        "prompt_chars_all": 7305,
+        "prompt_chars_screened": 0
+      },
+      "R&D": {
+        "people": 14,
+        "sent_to_model": 2,
+        "prompt_chars_all": 16742,
+        "prompt_chars_screened": 8914
+      },
+      "Sales": {
+        "people": 10,
+        "sent_to_model": 1,
+        "prompt_chars_all": 19156,
+        "prompt_chars_screened": 4888
+      }
+    },
+    "rounds": [
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      },
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      },
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      }
+    ]
+  },
+  "system2_results_v3.json": {
+    "departments": {
+      "Customer Support": {
+        "people": 12,
+        "sent_to_model": 1,
+        "prompt_chars_all": 16894,
+        "prompt_chars_screened": 4048
+      },
+      "Management": {
+        "people": 6,
+        "sent_to_model": 0,
+        "prompt_chars_all": 6775,
+        "prompt_chars_screened": 0
+      },
+      "Product": {
+        "people": 8,
+        "sent_to_model": 0,
+        "prompt_chars_all": 7305,
+        "prompt_chars_screened": 0
+      },
+      "R&D": {
+        "people": 14,
+        "sent_to_model": 2,
+        "prompt_chars_all": 16742,
+        "prompt_chars_screened": 8914
+      },
+      "Sales": {
+        "people": 10,
+        "sent_to_model": 1,
+        "prompt_chars_all": 19156,
+        "prompt_chars_screened": 4888
+      }
+    },
+    "rounds": [
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      },
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      },
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      }
+    ]
+  },
+  "system2_holdout_live.json": {
+    "departments": {
+      "Customer Support": {
+        "people": 12,
+        "sent_to_model": 1,
+        "prompt_chars_all": 20146,
+        "prompt_chars_screened": 4749
+      },
+      "Management": {
+        "people": 6,
+        "sent_to_model": 0,
+        "prompt_chars_all": 6231,
+        "prompt_chars_screened": 0
+      },
+      "Product": {
+        "people": 8,
+        "sent_to_model": 0,
+        "prompt_chars_all": 7084,
+        "prompt_chars_screened": 0
+      },
+      "R&D": {
+        "people": 14,
+        "sent_to_model": 3,
+        "prompt_chars_all": 17635,
+        "prompt_chars_screened": 10016
+      },
+      "Sales": {
+        "people": 10,
+        "sent_to_model": 2,
+        "prompt_chars_all": 19017,
+        "prompt_chars_screened": 6352
+      }
+    },
+    "rounds": [
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      },
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      },
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      }
+    ]
+  },
+  "system2_holdout2_live.json": {
+    "departments": {
+      "Customer Support": {
+        "people": 12,
+        "sent_to_model": 1,
+        "prompt_chars_all": 17263,
+        "prompt_chars_screened": 4350
+      },
+      "Management": {
+        "people": 6,
+        "sent_to_model": 0,
+        "prompt_chars_all": 6666,
+        "prompt_chars_screened": 0
+      },
+      "Product": {
+        "people": 8,
+        "sent_to_model": 0,
+        "prompt_chars_all": 7524,
+        "prompt_chars_screened": 0
+      },
+      "R&D": {
+        "people": 14,
+        "sent_to_model": 3,
+        "prompt_chars_all": 17899,
+        "prompt_chars_screened": 10337
+      },
+      "Sales": {
+        "people": 10,
+        "sent_to_model": 2,
+        "prompt_chars_all": 19352,
+        "prompt_chars_screened": 6367
+      }
+    },
+    "rounds": [
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      },
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      },
+      {
+        "everyone": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        },
+        "screened": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_positives": [],
+          "missed": []
+        }
+      }
+    ]
+  },
+  "summary": {
+    "companies": 3,
+    "people": 150,
+    "sent_to_model": 16,
+    "prompt_chars_all": 205689,
+    "prompt_chars_screened": 60021,
+    "prompt_reduction": 0.708,
+    "precision_and_recall_unchanged": true
+  }
+}

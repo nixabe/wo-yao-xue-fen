@@ -73,8 +73,14 @@ class ScriptedChat:
         self.drafts, self.system, self.tools, self.log = drafts, system, tools, log
         log.setdefault("sampling", []).append((system == A.JUDGE_SYSTEM, sampling))
         self.tools_unavailable = False
+        self.usage = {"input_tokens": 0, "output_tokens": 0, "calls": 0}
+
+    def _bill(self, text):                                   # a token is about 4 characters
+        self.usage = {"input_tokens": self.usage["input_tokens"] + len(text) // 4,
+                      "output_tokens": self.usage["output_tokens"] + 100, "calls": self.usage["calls"] + 1}
 
     def send(self, text):
+        self._bill(text)
         self.log.setdefault("prompts", []).append(text)
         if self.system == A.JUDGE_SYSTEM:
             return Turn(json.dumps({"results": []}))          # no record states any cause
@@ -84,6 +90,7 @@ class ScriptedChat:
                          Call("3", "list_records", {"employee_id": "E001"})])
 
     def reply(self, results):
+        self._bill(json.dumps(results))
         self.log["tool_results"] = dict(results)
         return Turn(json.dumps(self.draft))
 
@@ -128,10 +135,33 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(any("M0259: NOT FOUND" in r for r in self.reasons("E044")))
 
     def test_false_alarms_are_vetoed_but_kept_visible(self):         # V-04
-        self.assertEqual(self.by_id["E014"]["risk_types"], [])
-        self.assertEqual(self.by_id["E014"]["status"], "needs review")
         self.assertEqual(self.by_id["E008"]["risk_types"], ["key_person"])
         self.assertEqual([v["risk_type"] for v in self.by_id["E008"]["vetoed"]], ["burnout"])
+
+    def test_people_with_normal_numbers_are_not_sent_to_the_model(self):
+        # E014 (one frustrated message, then a fix) meets no statistical criterion: no label could stand.
+        self.assertEqual([s["employee_id"] for s in self.result["screened_out"]], ["E014"])
+        self.assertNotIn("E014", self.by_id)
+        self.assertNotIn("### E014", self.log["prompts"][0])
+        full = analyze_sync(["E014"], factory([DRAFT], {}), runs=1, log=False, prescreen=False)
+        self.assertEqual(full["employees"][0]["status"], "needs review")     # without the screen: read, then vetoed
+        none = analyze_sync(["E014"], factory([DRAFT], {}), runs=3, log=False)
+        self.assertEqual((none["employees"], none["runs"], none["usage"]["total_tokens"]), ([], 0, 0))
+
+    def test_tokens_are_counted(self):
+        usage = self.result["usage"]
+        self.assertEqual(usage["analyst"]["calls"], 6)                   # 3 drafts x (request + tool results)
+        self.assertGreaterEqual(usage["judge"]["calls"], 1)
+        self.assertEqual(usage["total_tokens"], usage["input_tokens"] + usage["output_tokens"])
+        self.assertGreater(usage["analyst"]["input_tokens"], 1000)
+
+    def test_level_follows_the_rules_not_the_analyst(self):
+        # Every draft said "high". E032: two criteria and a chat message -> high. E044: one criterion -> medium.
+        self.assertEqual(self.by_id["E032"]["risk_level"], "high")
+        self.assertEqual(self.by_id["E032"]["analyst_levels"], ["high"] * 3)
+        self.assertEqual(self.by_id["E044"]["risk_level"], "medium")
+        self.assertEqual([c["criterion"] for c in self.by_id["E044"]["level_basis"]["criteria"]], ["personal_leave"])
+        self.assertEqual(self.by_id["E008"]["risk_level"], "low")          # a key person is not "at risk"
 
     def test_a_statistic_can_be_cited(self):                         # 25 "STATS: NOT FOUND" in the live runs
         item = self.by_id["E012"]
@@ -535,6 +565,112 @@ class Units(unittest.TestCase):
         self.assertIn("1 week only", vetoed[0][1])
         nights = {**crunch, "night_message_ratio": stats["night_message_ratio"]}    # night work still counts
         self.assertEqual(A.statistics_auditor(["burnout"], nights, base)[0], ["burnout"])
+
+
+# ---------------------------------------------------------------- cost
+class Cost(unittest.TestCase):
+    def test_no_price_means_no_amount(self):
+        from system2 import usage as U
+        used = U.summary({"input_tokens": 2_000_000, "output_tokens": 500_000, "calls": 3}, U.empty())
+        self.assertIsNone(U.cost(used, 0, 0))                          # unknown, not "free"
+        self.assertAlmostEqual(U.cost(used, 0.4, 1.6), 0.8 + 0.8)
+        self.assertEqual(used["total_tokens"], 2_500_000)
+
+    def test_reading_time_of_a_department(self):
+        from system2 import usage as U
+        tables = analysis.load_tables(common.db_path())
+        ids = tables["employees"][tables["employees"].department == "Sales"].employee_id.tolist()
+        records = U.records_of(tables, ids)
+        self.assertGreater(records, 100)
+        self.assertAlmostEqual(U.reading_hours(3600), 5.0)
+
+
+# ---------------------------------------------------------------- rolling analysis window
+class Window(unittest.TestCase):
+    def tearDown(self):
+        os.environ.pop("TALENT_AS_OF", None)
+        os.environ.pop("TALENT_WINDOW_DAYS", None)
+
+    def test_default_window_is_the_month_in_the_data(self):
+        self.assertEqual(STORE.window, {"from": "2026-09-01", "split": "2026-09-16", "to": "2026-09-30", "days": 30})
+        self.assertEqual(analytics_server._stats("E032")["window"], STORE.window)
+
+    def test_a_message_after_midnight_belongs_to_the_night_before(self):
+        self.assertEqual(common.work_date("2026-10-01 01:25"), "2026-09-30")
+        self.assertEqual(common.work_date("2026-10-01 09:00"), "2026-10-01")
+        self.assertTrue(any(r["timestamp"].startswith("2026-10-01") for r in STORE.records.values()))
+
+    def test_window_rolls_with_the_chosen_day(self):
+        os.environ["TALENT_AS_OF"], os.environ["TALENT_WINDOW_DAYS"] = "2026-09-20", "10"
+        shorter = common.store()
+        self.assertEqual(shorter.window, {"from": "2026-09-11", "split": "2026-09-16", "to": "2026-09-20", "days": 10})
+        days = {r["timestamp"][:10] for r in shorter.records.values() if r["type"] == "attendance"}
+        self.assertTrue(days and min(days) >= "2026-09-11" and max(days) <= "2026-09-20")
+        self.assertLessEqual(analytics_server._stats("E012")["present_days"], 10)
+        self.assertEqual(common.make_window("2026-12-19", 30)["split"], "2026-12-05")
+
+    def test_a_window_needs_two_halves(self):
+        os.environ["TALENT_WINDOW_DAYS"] = "1"
+        with self.assertRaises(ValueError):
+            common.store()
+
+
+# ---------------------------------------------------------------- Chinese text and other months
+class OtherLanguagesAndMonths(unittest.TestCase):
+    DECEMBER = {"from": "2026-11-20", "split": "2026-12-05", "to": "2026-12-19", "days": 30}
+
+    def test_chinese_characters_count_as_words(self):
+        self.assertEqual(common.word_count("我最近有點累"), 6)
+        self.assertEqual(common.word_count("ok，我很好 thanks"), 5)        # "ok，" + 我 很 好 + "thanks"
+        messages = [r["text"] for r in STORE.records.values() if r["type"] == "message"][:500]
+        self.assertTrue(all(common.word_count(t) == len(t.split()) for t in messages))   # English: unchanged
+
+    def test_dates_in_any_month_and_in_chinese(self):
+        found = A.dates_in("Leave on Dec 3, 5-6 and Nov 28; 12/1; closed 3/5 tickets; 12月2日.", self.DECEMBER)
+        self.assertEqual(found, {"2026-12-03", "2026-12-05", "2026-12-06", "2026-11-28", "2026-12-01", "2026-12-02"})
+        self.assertEqual(A.dates_in("Sept 18, 22-24, and 30 and 9/30"),        # "9/30" is not also the 9th
+                         {"2026-09-18", "2026-09-22", "2026-09-23", "2026-09-24", "2026-09-30"})
+
+    def test_dates_are_checked_in_the_window_of_the_statistics(self):
+        stats = {"window": self.DECEMBER}
+        leave = [{"record_id": "A1", "text": "E001 2026-12-03 personal_leave", "timestamp": "2026-12-03"}]
+        self.assertIsNone(A.detail_problem({"text": "Personal leave on Dec 3.", "evidence": leave}, stats))
+        self.assertIn("2026-12-04", A.detail_problem({"text": "Personal leave on Dec 4.", "evidence": leave}, stats))
+        self.assertIsNone(A.detail_problem({"text": "Messages got shorter after December 5.", "evidence": leave}, stats))
+        claim_ = {"type": "observation", "text": "Leave on 2026-12-03 and since 2026-12-05.", "evidence": leave}
+        base = {"metrics": {}}
+        self.assertEqual(len(A.check_numbers([claim_], stats, base)[0]), 1)
+
+
+# ---------------------------------------------------------------- risk level by rule
+class RiskLevel(unittest.TestCase):
+    def ruled(self, eid, types, *record_ids):
+        base = analytics_server.department_baseline(STORE.employees[eid]["department"], eid)
+        claims = [{"text": "x", "evidence": [{"record_id": r}]} for r in record_ids]
+        return A.rule_level(types, claims, analytics_server._stats(eid), base)
+
+    def test_two_criteria_and_a_chat_message_is_high(self):
+        r = self.ruled("E032", ["attrition"], "M01842")
+        self.assertEqual(r["risk_level"], "high")
+        self.assertEqual({c["criterion"] for c in r["level_basis"]["criteria"]}, {"personal_leave", "reply_drop"})
+
+    def test_numbers_alone_are_medium(self):
+        self.assertEqual(self.ruled("E012", ["burnout"], "STATS")["risk_level"], "medium")
+        night = analytics_server._stats("E012")["examples"]["night_message"][0]
+        self.assertEqual(self.ruled("E012", ["burnout"], "STATS", night)["risk_level"], "high")
+
+    def test_one_criterion_is_medium_and_says_why(self):
+        import hr_playbook as H
+        r = self.ruled("E044", ["attrition"], "M02172")
+        self.assertEqual(r["risk_level"], "medium")
+        self.assertIn("只符合 1 條統計規則", H.level_reason(r, zh=True))
+        self.assertIn("not high because only 1", A.describe_level(r["level_basis"]))
+
+    def test_a_key_person_alone_is_low(self):
+        import hr_playbook as H
+        r = self.ruled("E008", ["key_person"], "M01842")
+        self.assertEqual(r["risk_level"], "low")
+        self.assertEqual(H.level_reason(r), "")
 
 
 if __name__ == "__main__":
